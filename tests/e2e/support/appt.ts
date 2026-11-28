@@ -165,7 +165,10 @@ export async function pickFormDate(page: Page, date: DateISO, locale: Locale = '
   if ((await cell.count()) === 0) {
     // ปุ่มเดือนถัดไปของ DateRangePicker (aria-label จาก calendar.nav.nextMonth)
     await picker.getByRole('button', { name: msg(locale, 'calendar.nav.nextMonth'), exact: true }).click();
-    if ((await cell.count()) === 0) throw new Error(`pickFormDate: ไม่พบวัน ${date} ใน picker หลังเลื่อน 1 เดือน`);
+    // count() ไม่ auto-wait → รอ cell โผล่หลัง React วาดเดือนใหม่ แล้วค่อยแจ้ง error ชัดถ้าไม่มี
+    await cell.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {
+      throw new Error(`pickFormDate: ไม่พบวัน ${date} ใน picker หลังเลื่อน 1 เดือน`);
+    });
   }
   await cell.click();
 }
