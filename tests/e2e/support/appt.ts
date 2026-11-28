@@ -158,10 +158,14 @@ export const apptIdFromUrl = (page: Page): string => {
 /** เปิดตัวเลือกวันที่ในฟอร์มนัดแล้วเลือกวัน (ปฏิทินเดือนเดียว — เลื่อนเดือนถ้าวันอยู่เดือนหน้า) */
 export async function pickFormDate(page: Page, date: DateISO, locale: Locale = 'th'): Promise<void> {
   await page.getByTestId('appt-date-toggle').click();
-  const cell = page.getByTestId(`pk-${date}`);
+  // ปุ่ม "เดือนถัดไป" มีซ้ำกับของ CalendarView (cal-next) บนหน้าปฏิทิน → ผูกกับ picker ที่เปิดอยู่เท่านั้น
+  const picker = page.getByTestId('busy-picker');
+  await picker.waitFor({ state: 'visible' }); // รอ render ก่อนนับ cell (กัน count()=0 เพราะยังไม่วาด)
+  const cell = picker.getByTestId(`pk-${date}`);
   if ((await cell.count()) === 0) {
-    // ปุ่มเดือนถัดไปของ DateRangePicker (aria-label จาก busy.form.date.nextMonth)
-    await page.getByRole('button', { name: msg(locale, 'calendar.nav.nextMonth'), exact: true }).click();
+    // ปุ่มเดือนถัดไปของ DateRangePicker (aria-label จาก calendar.nav.nextMonth)
+    await picker.getByRole('button', { name: msg(locale, 'calendar.nav.nextMonth'), exact: true }).click();
+    if ((await cell.count()) === 0) throw new Error(`pickFormDate: ไม่พบวัน ${date} ใน picker หลังเลื่อน 1 เดือน`);
   }
   await cell.click();
 }
