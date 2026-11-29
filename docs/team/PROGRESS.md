@@ -5,23 +5,24 @@
 
 > **วิธีอ่านไฟล์นี้:** สถานะจริงอยู่ที่หัวข้อ **สถานะปัจจุบัน** และ **เหลือ** (ตรวจกับ git log, CHANGELOG, `docs/reports/` เมื่อ 2026-11-29) · ประวัติรอบเดิมทั้งหมดอยู่ใน [PROGRESS_ARCHIVE.md](PROGRESS_ARCHIVE.md) (คำต่อคำ)
 
-## สถานะปัจจุบัน — 2026-11-29 (v1.2.0 ออกแล้ว · maintenance mode)
+## สถานะปัจจุบัน — 2026-11-29 (v1.2.0 ออกและยืนยันบน prod แล้ว · รอบ v1.2.1 กำลังตรวจ · maintenance mode)
 - **ออกรุ่น v1.2.0** (2026-11-25): นำเข้า `.ics` รองรับ `RRULE` (`DAILY`/`WEEKLY`/`MONTHLY`) + `EXDATE` + `RECURRENCE-ID` · บังคับ `END:VCALENDAR` (H1) · ตรวจ actor+ด่านบัญชีก่อนอ่าน body > 64 KB ใน `route.ts` (H2/Security L1) · ขยาย `scripts/release.ts` ครบ 5 ไฟล์เอกสาร + เลิก PR เอกสารตามหลัง release · **ไม่มี migration**
+- **รุ่นที่ยืนยันบน prod ล่าสุด: v1.2.0** — boss ยืนยัน `/api/health = 1.2.0` และทดสอบ v1.2.0 บนเครื่องจริงแล้ว (2026-11-29) · รุ่นก่อนหน้าที่ยืนยันบน prod: v1.1.1 (2026-11-25)
 - **ลำดับ PR:** PR #54 `feat/v1.2-ics-rrule` merge `cc30571` (2026-11-25 05:43 เวลาไทย) · PR #55 `feat/v1.2-ics-rrule` (cap MONTHLY COUNT CPU DoS = security M1 + รายงาน qa/security v1.2) merge `9273af1` (2026-11-25 16:35 เวลาไทย) · security re-check M1 PASS commit `372839c`
 - **release commit** `0c96d98` `chore(release): v1.2.0` (2026-11-25 21:31 +0700) · tag `v1.2.0` → `0c96d98`
 - **PR #56** `chore/antigravity-agent-wrappers` merge `4dea5fb` (2026-11-26 00:42 เวลาไทย) — เพิ่ม `.agents/` (thin wrappers ของ Antigravity + `MODEL_ROUTING.md`) ไม่แตะ `.claude/`
+- **PR #57** `docs/sync-v1.2.0` MERGED (`bd290ca`) · **PR #58** `fix/e2e-month-boundary` (แก้ e2e `pickFormDate` ข้ามเดือน ชนปุ่ม `cal-next`) MERGED (`789616f`) · CI main เขียวที่ `789616f` (รายงานจาก main 2026-11-29)
+- **ลบ branch ที่ merge แล้ว (2026-11-29):** `docs/sync-v1.2.0`, `fix/e2e-month-boundary`, `chore/antigravity-agent-wrappers`, `feat/v1.2-ics-rrule` (local+origin) และ `docs/public-scan` (local · รายงานนำเข้า PR นี้แล้ว `a4e5d47`) · origin เหลือแค่ `main` (ตรวจ `git branch -a` แล้ว)
+- **รอบปัจจุบัน v1.2.1** — contract [V1_2_1_CONTRACT.md](../contracts/V1_2_1_CONTRACT.md) (boss เห็นชอบ 2026-11-29) · branch `fix/v1.2.1-cleanup` จาก `main` `789616f` · PR กำลังจะเปิด · commit ดูจาก git log · **ผู้ตรวจ qa + security: รอผล (ยังไม่มีผล)**
 - **ผลตรวจอิสระ v1.2:** qa `docs/reports/qa-v1.2.md` (ไม่มี 🔴/🟡) · security `docs/reports/security-v1.2.md` (รอบ 2 PASS หลังปิด M1)
-- **ไม่มี PR เปิดค้าง** · keepalive บน `main` `4dea5fb` success ล่าสุด run `46183918339`
-- **รุ่นที่ยืนยันบน prod ล่าสุด: v1.1.1** · v1.2.0 รอ boss ยืนยัน (keepalive ตรวจอัตโนมัติ)
 - **รุ่นก่อนหน้า:** v1.1.1 (2026-11-25 · PR #52 `6a18e09` · tag `7f4c853`) · v1.1.0 (2026-11-24 · tag `87f7db0`) · รายละเอียดคำต่อคำของ v1.1.1 ย้ายไป [PROGRESS_ARCHIVE.md](PROGRESS_ARCHIVE.md) หัวข้อ "สถานะก่อนหน้า — 2026-11-25"
 - **เลขรุ่นในเอกสาร:** `package.json` = `1.2.0` · CHANGELOG `[1.2.0] - 2026-11-25` · quickstart ท้ายหน้า `app v1.2.0` · PRD หมายเหตุ v1.2.0 · README สถานะ v1.2.0 · บรรทัดนี้ตรงกับ `package.json`
 
-## เหลือ (หลัง v1.2.0 · ตรวจ 2026-11-29)
+## เหลือ (หลังรอบ v1.2.1 · ตรวจ 2026-11-29)
 
 ### 1. ระดับเครื่อง boss (ไม่บล็อกรุ่น)
-- **ยืนยัน `/api/health` = `1.2.0` บน prod** แล้วแจ้ง main (keepalive ตรวจอัตโนมัติทุก 12 ชม.)
-- **เครื่อง boss:** ติดตั้ง Node 24 (เครื่องเป็น v26 ทำให้เทสต์ health ล้ม) · ติดตั้ง Python สำหรับเทสต์ที่ต้องใช้ Python
-- **เทสต์ที่ล้มเฉพาะเครื่อง Windows** (ปัญหาเครื่อง ไม่ใช่ repo): `release.test` (`.bin/tsx` ENOENT) · `config-hygiene` ข้อ permissions (CRLF) · `npm test` ทั้งชุดมี EPERM/timeout · ผลจริงดูจาก CI
+- **เครื่อง boss:** ติดตั้ง Node 24 (เครื่องเป็น v26 ทำให้ `tests/ops/health.test.ts` ล้ม) · ติดตั้ง Python (ใช้กับ `tests/calendar/free-time.test.ts` oracle.py) — เมื่อติดตั้งแล้ว `npm test` บน Windows ควรเขียว และออกรุ่นได้โดยไม่ต้องใช้ `--skip-gates`
+- **ผลล่าสุดของ agent test (Windows, Node 26):** `npm test` ล้ม 4 จาก 6,752 เทสต์ — `health`, `free-time` oracle และ 2 เคส ics ที่ platform แก้แล้วใน `6ba7c07` (ยังไม่มีผลรันซ้ำหลัง `6ba7c07` ในเอกสารนี้ — ยืนยันจาก qa-v1.2.1 / CI)
 
 ### 2. เฝ้าดู (watch)
 - **picomatch GHSA-fc5q-39xc-vjpf** — ยังไม่มีรุ่นแก้ (ตรวจซ้ำ 2026-11-20) คงยอมรับความเสี่ยงตาม OPERATIONS (dev/test/lint เท่านั้น) · ตรวจใหม่เมื่อมี Dependabot alert หรือรุ่นแก้
@@ -33,6 +34,8 @@
 - security-r16 Info 2–4 · security-r17 Info 3–4 — ไม่แก้ บันทึกเหตุผลใน ADR 0015 / OPERATIONS
 - security-r17 Info 1–2 — ไม่แก้โค้ด จดใน OPERATIONS §K
 - security-v1 Info 5 (access log ของ Vercel มี path `/i/<token>`) — ยอมรับตาม ADR 0016 §3 (จดใน OPERATIONS)
+- security-v1.2 L1 (EXDATE คอมมาว่าง วัดแล้ว 16 ms) และ L2 (JSON ≤ 768 KB ของผู้ใช้ active) — รายงานวัดแล้วไม่เสี่ยง ไม่แก้ (contract v1.2.1 §0)
+- `.gitattributes` ไม่เพิ่ม — เทสต์ทน CRLF แล้ว (W2) ไม่อยากให้ boss ต้อง renormalize ทั้ง repo
 - แถวแจ้งเตือนเก่าที่แสดงชื่อ SA — ไม่มี backfill (ไม่มี migration)
 - ลิงก์ในชื่อนัด/ชื่อกลุ่มบน LINE กดไม่ได้ — เป็นการตั้งใจตาม R15b (ยืนยันผลบนมือถือจริงแล้ว 2026-11-24)
 - ตรวจ header `/i/<token>` ด้วย token จริงผ่าน `curl` บน production — boss ตัดสินใจข้าม (2026-11-24) เนื่องจากตรวจ token ปลอมบน prod ผ่านแล้วและทดสอบ Flow แชร์นัดรับแขกบน UI จริงผ่านแล้ว
