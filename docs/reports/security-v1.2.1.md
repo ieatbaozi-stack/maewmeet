@@ -1,7 +1,7 @@
 # Security review — v1.2.1 เก็บงานค้างหลัง v1.2.0 (`fix/v1.2.1-cleanup`)
 
 - ผู้ตรวจ: `security` (อิสระ · Claude Code subagent · Claude Opus 5.5 — คนละ agent กับผู้ทำ `platform` / `test` / `ops`)
-- ขอบเขต: 2026-11-29 · branch `fix/v1.2.1-cleanup` · รอบ 1 ตรวจ HEAD เดิม `a265c40` (ก่อน main เขียนประวัติใหม่) · **รอบ 2 ตรวจ HEAD `1566c93`** (โค้ดแก้ M1 = `b752fc3` · ics commit หลังเขียนประวัติใหม่ = `1241d91` / `7e9d028`) (ฐาน `main` = `789616f`) · ช่วง `git diff 789616f..HEAD` · เทียบ [V1_2_1_CONTRACT](../contracts/V1_2_1_CONTRACT.md) I1–I4, W1–W3, D3 + [security-v1.2.md](security-v1.2.md) M1/L3/L4 + กฎเหล็ก `CLAUDE.md` ข้อ 6–9
+- ขอบเขต: 2026-11-29 · branch `fix/v1.2.1-cleanup` · รอบ 1 ตรวจ HEAD เดิม `a265c40` (ก่อน main เขียนประวัติใหม่) · รอบ 2 ตรวจ HEAD `1566c93` (โค้ดแก้ M1 = `b752fc3` · ics commit หลังเขียนประวัติใหม่ = `1241d91` / `7e9d028`) · **รอบ 3 ตรวจ HEAD `72ca16e`** (แก้ 🟢 L3) (ฐาน `main` = `789616f`) · ช่วง `git diff 789616f..HEAD` · เทียบ [V1_2_1_CONTRACT](../contracts/V1_2_1_CONTRACT.md) I1–I4, W1–W3, D3 + [security-v1.2.md](security-v1.2.md) M1/L3/L4 + กฎเหล็ก `CLAUDE.md` ข้อ 6–9
 - วิธี: อ่านโค้ดจริง `src/lib/calendar/ics-import.ts` (รอบ 1: commit `020a0a7`, `6ba7c07` = `1241d91`, `7e9d028` หลังเขียนประวัติใหม่ · รอบ 2: `b752fc3`), `src/app/api/_lib/route.ts` (H2), `src/lib/calendar/zone.ts`, เทสต์ที่แตะ, `vitest.config.ts`, `.github/workflows/ci.yml` · ดึง `src/lib/calendar` ของ `HEAD`, `789616f`, `0e61f56` ด้วย `git archive` ไปไว้นอก repo (scratch) แล้วเขียนสคริปต์วัด/ฟัซซ์เทียบสามรุ่น · ไม่แก้ `src/`/`tests/`/config
 - เครื่อง: Windows 11 · Intel i5-13600KF (20 logical cores) · Node `v26.13.0` · **มี agent อื่นใช้ CPU พร้อมกัน** — `Win32_Processor.LoadPercentage` ตอนวัด = 48–51% · ตัวเลขเวลาจึงแกว่งระหว่างรอบ (รายงานทุกรอบที่วัดได้ ไม่เลือกเฉพาะตัวดี)
 - ✅ = ยืนยันด้วยการรันจริง · 📖 = ยืนยันจากการอ่านโค้ด · ❓ = ยืนยันไม่ได้
@@ -12,9 +12,11 @@
 |---|---|
 | 🔴 | 0 |
 | 🟡 | 0 (M1 แก้แล้วใน `b752fc3` — ✅ ตรวจซ้ำรอบ 2) |
-| 🟢 | 2 เปิดเป็นข้อสังเกต (L2 งบเดือนอดีต · L3 ใหม่ EXDATE ของ master ทั้งวันช้าขึ้น ~1.4× ที่ไฟล์ 512 KB) · L1 ปิดแล้ว |
+| 🟢 | 1 เปิดเป็นข้อสังเกต (L2 งบเดือนอดีต) · L1 ปิดแล้ว · L3 ปิดแล้วใน `72ca16e` (✅ ตรวจซ้ำรอบ 3 · เหลือส่วนต่าง ~1.2–1.3× เฉพาะเคสแย่สุด ต่ำกว่า 100 ms) |
 
-**Verdict รอบ 2 (HEAD `1566c93`): ผ่านแบบมีข้อสังเกต (PASS with observations)** — 🟡 M1 ปิดแล้ว: ไฟล์โจมตีรอบ 1 ทุกแบบได้ `TOO_LARGE` median 2.5–8.3 ms (เดิม 200–1,480 ms) · ลองเลี่ยงงบ 20 แบบ (หลาย UID, ผสม floating/Z, Z/TZID/DATE ล้วน, master ทั้งวัน, timed+ทั้งวันปน, ขอบงบ 10/11 tz, override ที่เป็น master เอง) median ≤ 8.6 ms ทุกแบบ · ไฟล์ปกติไม่ชนงบ (differential 3,000 ไฟล์มี RECURRENCE-ID/EXDATE ผลเท่ารุ่นก่อนแก้ทุกไบต์ · `TOO_LARGE` = 0) · L1 ปิดแล้ว (ไม่มีอีเมลเต็มในช่วง `789616f..HEAD`) · ข้อสังเกตใหม่ 🟢 L3 ไม่บล็อก — ดู "ตรวจซ้ำรอบ 2"
+**Verdict รอบ 3 (HEAD `72ca16e`): ผ่านแบบมีข้อสังเกต (PASS with observations)** — 🟢 L3 ปิดแล้ว: ผลตรงกับรอบ 2 ทุกไบต์ (differential 6,000 + 3,000 ไฟล์) · เวลาของเคสแย่สุดกลับมาใกล้ฐาน `789616f` · แคชใหม่ผูกกับคำขอเดียวและมีขนาดจำกัด · `isoDateFromEpochDay` ถูกทุกวันในช่วงที่รับ · ชุด M1 ยัง `TOO_LARGE` ครบ · ฟัซซ์ threw=0 — ดู "ตรวจซ้ำรอบ 3 (L3)" · ข้อสังเกตที่ยังเปิด: L2 เท่านั้น
+
+~~**Verdict รอบ 2 (HEAD `1566c93`): ผ่านแบบมีข้อสังเกต (PASS with observations)**~~ — 🟡 M1 ปิดแล้ว: ไฟล์โจมตีรอบ 1 ทุกแบบได้ `TOO_LARGE` median 2.5–8.3 ms (เดิม 200–1,480 ms) · ลองเลี่ยงงบ 20 แบบ (หลาย UID, ผสม floating/Z, Z/TZID/DATE ล้วน, master ทั้งวัน, timed+ทั้งวันปน, ขอบงบ 10/11 tz, override ที่เป็น master เอง) median ≤ 8.6 ms ทุกแบบ · ไฟล์ปกติไม่ชนงบ (differential 3,000 ไฟล์มี RECURRENCE-ID/EXDATE ผลเท่ารุ่นก่อนแก้ทุกไบต์ · `TOO_LARGE` = 0) · L1 ปิดแล้ว (ไม่มีอีเมลเต็มในช่วง `789616f..HEAD`) · ข้อสังเกตใหม่ 🟢 L3 ไม่บล็อก — ดู "ตรวจซ้ำรอบ 2"
 
 ~~**Verdict รอบ 1: FAIL (ไม่ผ่าน)**~~ — ติดประเด็นเดียว **🟡 M1**: การแก้ I3 (`6ba7c07`) เปลี่ยนการสร้างชุด `RECURRENCE-ID` จาก "ครั้งเดียวต่อ UID" เป็น "ครั้งละคู่ (eventTz, UID)" โดยไม่มีงบรวมระดับไฟล์ → ไฟล์ ~65 KB (1 UID × 200 `RECURRENCE-ID` + 300 master `TZID` ไม่ซ้ำกัน) ใช้ CPU แบบ synchronous **~225–250 ms ต่อคำขอเมื่อวัดเดี่ยว และ 200–1,480 ms เมื่อเครื่องมีโหลด** เทียบรุ่นฐาน `789616f` ที่ **~8–16 ms** (ช้าลง ~30×) ซึ่งเกินเพดาน `< 100 ms` ที่ใช้เป็นเกณฑ์ DoS ของ ICS · แก้ได้ในไม่กี่บรรทัดใน `ics-import.ts` (ข้อเสนอด้านล่าง) แล้วส่งตรวจซ้ำเฉพาะจุดได้ทันที
 ส่วนอื่นผ่านครบ: I1 (ชุดโจมตี M1 เดิม 5 แบบ + worst-case ใหม่ 10 แบบได้ `TOO_LARGE` median 4–11 ms · ไฟล์ปกติ L4 ผ่าน `ok` ผลตรง `0e61f56` ทุกไบต์), I2 (`lookupOwn` ครอบทุก lookup ที่ใช้คีย์จากไฟล์ · ฟัซซ์คีย์ prototype ไม่หลุด), I3 (ฟัซซ์ TZID แปลก 20,000 เคส ไม่ throw), UID ไม่หลุด, I4 ทดสอบจริงผ่าน route จริง, W1/W3 ไม่รันคำสั่งจาก input และไม่ลดเกตบน CI, `security-public-scan.md` สุทธิไม่ต่างจาก `main` และไม่มีค่าความลับ, ไม่พบความลับใน diff
@@ -69,7 +71,7 @@
 | **I1: worst-case ใหม่ / เลี่ยงงบ** | **PASS** (รอบ 2 ยืนยันซ้ำบน `1566c93` · ตัวเลขใน "ตรวจซ้ำรอบ 2") | ✅ `BYDAY` ordinal +1..+5×7 (35) 10.83 ms · −1..−5×7 10.12 ms · ผสม ± 7.60 ms · `BYMONTHDAY=-1..-31` 7.19 ms · ผสม ± 7.08 ms · `BYDAY=5SU` (เดือนอดีตเต็มต่อ VEVENT) 5.61 ms · `BYMONTHDAY=31` เริ่มวันที่ 15 6.44 ms · timed `TZID=America/New_York` 5.11 ms → ทั้งหมด `TOO_LARGE` · `INTERVAL=12;BYMONTHDAY=31;COUNT=10000` 23.25 ms → `ok items=500` (ชนเพดาน 500) · WEEKLY/DAILY `COUNT=10000` 10.00 / 4.43 ms (`ok` past=500) · หลาย VEVENT ใช้งบรวมร่วมกันผ่าน `ParseCtx` ต่อคำขอ (📖 `:1394-1398`) — ~~ยกเว้นเส้นทาง RECURRENCE-ID ดู 🟡 M1~~ → รอบ 2: มีงบ `MAX_TOTAL_OVERRIDE_RESOLUTIONS` แล้ว |
 | **I1: ไฟล์ปกติจาก L4 + differential** | **PASS** | ✅ differential สุ่ม 4,000 กฎเทียบ `0e61f56` → same=4000 diff=0 ·  `500× MONTHLY;COUNT=60` จาก 2022-01 → HEAD `ok items=500` (789616f `TOO_LARGE` · 0e61f56 `ok items=500`) · `100× COUNT=240` จาก 2010-01 → HEAD `ok items=300` (789616f `TOO_LARGE` · 0e61f56 `ok items=300`) · อีก 3 แบบ (`COUNT=24` 2025, `COUNT=2000` 1990, `INTERVAL=12` 2000) ผลเท่าทุกรุ่น · `JSON.stringify(HEAD) === JSON.stringify(0e61f56)` = `true` ทั้ง 5 ไฟล์ |
 | **I2: `Object.hasOwn` ครอบ lookup ด้วยคีย์จากไฟล์** | **PASS** | 📖 `lookupOwn` ใช้ที่ `WINDOWS_TO_IANA` (`:395`), `MAX_INTERVAL` (`:607`), `WEEKDAY_TO_ISO` ทั้ง `WKST` (`:650`) และ `BYDAY` WEEKLY/MONTHLY (`:669`, `:681`) · lookup อื่นด้วยคีย์จากไฟล์เป็น `Map`/`Set` (`WINDOWS_TO_IANA_LOWER`, `RRULE_ALLOWED_KEYS`, `overrideEntriesByUid`, `overrideSetCache`) หรือ `Object.create(null)` (`params` `:293`, `kv` `:588`) · การเลือก property ของ VEVENT เป็น `switch` บน `ALLOWED_PROPS` · ✅ ฟัซซ์ `__proto__`/`constructor`/`toString`/`valueOf`/`hasOwnProperty` (+ตัวพิมพ์ใหญ่) ใน `WKST`, `BYDAY`, `1<key>`, `FREQ`, คีย์ RRULE และ `TZID` → ทุกเคส `skipped.rrule`/`invalid` · `Object.keys(Object.prototype)` = `[]` |
-| **I3: tz ของ UNTIL/EXDATE/RECURRENCE-ID ไม่เปิดช่อง crash** | **PASS** (รอบ 2: ด้าน CPU ปิด M1 แล้ว · ฟัซซ์ซ้ำ 20,000 เคส threw=0 · ข้อสังเกต 🟢 L3) | 📖 `eventTz` มาจาก `resolveIcsTimeZone` (≤ 64 ตัว, `TZID_CHARS`, `isValidTimeZone`) หรือ `'UTC'`/`defaultTz` เสมอ → `toZonedDateTime(…, 'compatible')` / `toZonedDateTimeISO` ไม่ throw · คีย์แคช `` `${eventTz}\n${uid}` `` ไม่ชนกันเพราะทั้ง tz และ UID ไม่มี `\n` (บรรทัดถูก unfold แล้ว) · ✅ ฟัซซ์ 20,000 ไฟล์สุ่ม (TZID 21 แบบรวม `Etc/GMT+12`, `Pacific/Kiritimati`, `Australia/Lord_Howe`, Windows name, `/Asia/Bangkok`, ตัวพิมพ์เล็ก, `+07:00`, 64 ตัวอักษร · เวลา DST gap/fold, 1900/2200, วินาที 60 · UNTIL/EXDATE/RECURRENCE-ID ทุกรูป · defaultTz 4 แบบ) → `threw=0` |
+| **I3: tz ของ UNTIL/EXDATE/RECURRENCE-ID ไม่เปิดช่อง crash** | **PASS** (รอบ 2: ด้าน CPU ปิด M1 แล้ว · ฟัซซ์ซ้ำ 20,000 เคส threw=0 · รอบ 3: 🟢 L3 ปิดแล้ว ฟัซซ์ 20,000 เคส threw=0 · differential 6,000 ไฟล์ diff=0) | 📖 `eventTz` มาจาก `resolveIcsTimeZone` (≤ 64 ตัว, `TZID_CHARS`, `isValidTimeZone`) หรือ `'UTC'`/`defaultTz` เสมอ → `toZonedDateTime(…, 'compatible')` / `toZonedDateTimeISO` ไม่ throw · คีย์แคช `` `${eventTz}\n${uid}` `` ไม่ชนกันเพราะทั้ง tz และ UID ไม่มี `\n` (บรรทัดถูก unfold แล้ว) · ✅ ฟัซซ์ 20,000 ไฟล์สุ่ม (TZID 21 แบบรวม `Etc/GMT+12`, `Pacific/Kiritimati`, `Australia/Lord_Howe`, Windows name, `/Asia/Bangkok`, ตัวพิมพ์เล็ก, `+07:00`, 64 ตัวอักษร · เวลา DST gap/fold, 1900/2200, วินาที 60 · UNTIL/EXDATE/RECURRENCE-ID ทุกรูป · defaultTz 4 แบบ) → `threw=0` |
 | **UID ไม่หลุด DTO/DB/log** | **PASS** | 📖 UID อยู่เฉพาะ `RawEvent.uid`, `overrideEntriesByUid`, `overrideSetCache` (local ใน `parseIcsToBusy`) · ไม่มี `console.*` ใน `ics-import.ts` · ✅ `tests/busy/ics-import-api.test.ts` (ตรวจ response, `dumpAllTables`, spy console) ผ่าน |
 | **I4: เทสต์ H2 raw body ทดสอบจริง** | **PASS** | 📖 `Client.req` ส่ง `rawBody` เป็น body ของ `Request` จริงเข้า handler จาก manifest (`tests/auth/harness.ts:104-110`) ไม่ mock route · ถ้าด่าน H2 (`route.ts:283-312`) ไม่ทำงาน `readJsonBody` จะ `JSON.parse("{broken-json…")` แล้วโยน `VALIDATION INVALID_JSON` (`route.ts:221-225`) → 400 ไม่ใช่ 401/401/403 → เทสต์จับได้ · ขนาด 70 KB > `MAX_BODY_BYTES` 64 KB · ✅ เทสต์ผ่าน |
 | **W1/W3: ไม่รันคำสั่งจาก input ภายนอก / ไม่ลดเกตบน CI** | **PASS** | 📖 `spawnSync`/`execFileSync(process.execPath, [TSX_CLI, SCRIPT, …argv])` — อาร์เรย์อาร์กิวเมนต์ ไม่ผ่าน shell · `TSX_CLI` = `createRequire(…).resolve('tsx/cli')` จาก `node_modules` · argv เป็นค่าคงที่ในเทสต์ · `vitest.config.ts` ปรับ `maxWorkers`/timeout เฉพาะ `win32 && !CI` · CI รันบน Linux และตั้ง `CI: 'true'` ระดับ workflow (`.github/workflows/ci.yml:43`) → CI ได้ค่าเดิม · ไม่มี `retries` |
@@ -161,7 +163,7 @@ E1 140× 200 EXDATE;TZID (469,635 B)       : med=51.83 ms -> ok   (รอบ 1: 
 - ไฟล์ปกติ L4 ✅ a–e ผล `ok` เท่ารอบ 1 และ `JSON.stringify(HEAD) === JSON.stringify(0e61f56)` = `true` ทั้ง 5 ไฟล์ · differential RRULE สุ่ม 4,000 กฎเทียบ `0e61f56` → same=4000 diff=0
 - **ไฟล์ปกติที่มี RECURRENCE-ID ไม่ชนงบ** ✅ differential 3,000 ไฟล์สุ่ม (1–20 ซีรีส์ · master ต่อ UID เดียวแบบ RFC 5545 · DTSTART ทั้งวัน/TZID 8 แบบ/Z/floating · 0–5 RECURRENCE-ID ต่อ UID แบบ DATE/Z/TZID/floating ± CANCELLED · EXDATE 0–2 ค่าหลายรูป) เทียบ pre (`951e522`) → **same=3000 diff=0 · HEAD `TOO_LARGE` = 0** · 📖 ไฟล์ที่ 1 UID มี master เดียว: ทุก override ถูกนับ ≤ 1 ครั้ง (timed นับเฉพาะ floating · ทั้งวันนับครั้งเดียวต่อ UID) → รวม ≤ จำนวน VEVENT ≤ 500 < 2,000 · ไฟล์ที่จะชนงบต้องมี UID เดียวกันหลาย master ต่าง tz ≥ 11 ตัว (ผิด RFC 5545 · fail-closed `TOO_LARGE` ยอมรับได้)
 
-### 🟢 L3 (ใหม่ · ข้อสังเกต ไม่บล็อก) — EXDATE ของ master ทั้งวันช้าขึ้น ~1.4× ที่ไฟล์ขนาดเพดาน
+### ~~🟢 L3~~ ✅ แก้แล้ว `72ca16e` (ตรวจซ้ำรอบ 3) · (ใหม่ · ข้อสังเกต ไม่บล็อก) — EXDATE ของ master ทั้งวันช้าขึ้น ~1.4× ที่ไฟล์ขนาดเพดาน
 - **ที่:** `ics-import.ts:749-760` + `:1302` — master ทั้งวัน (`projectDates = true`) ฉาย EXDATE datetime ทุกค่าผ่าน `Temporal.Instant…toZonedDateTimeISO(eventTz)` (I3 · `1241d91`/`7e9d028`) แทน `plainDateTime.toPlainDate()` ของฐาน
 - **วัด ✅ (`ex1.mts` · process ใหม่ทุกครั้ง · 11 รอบ · ทำ 2 ครั้ง):** ~150 master ทั้งวัน × 200 EXDATE (~521 KB ≈ เพดาน 512 KB) → HEAD median 100.3 / 102.2 ms (floating), 105.3 / 100.8 ms (TZID), 92.0 / 91.5 ms (Z) เทียบ `789616f` 70.4 / 71.3, 72.6 / 73.1, 64.6 / 64.3 ms · ในชุดรวมที่รันหลายไฟล์ใหญ่ใน process เดียวเคยแกว่งถึง 250–470 ms ทั้ง HEAD และฐาน (GC/โหลดเครื่อง · ไม่ใช้เป็นตัวเลขหลัก)
 - **ประเมิน:** เป็นงานเชิงเส้นตามขนาดไฟล์ (ไม่มีการคูณแบบ M1) จำกัดด้วย `MAX_EXDATES_PER_EVENT = 200` และ `ICS_IMPORT_MAX_BYTES` · ต้องล็อกอิน + โควตา 20 ครั้ง/10 นาที · อยู่ระดับเดียวกับเส้นทาง EXDATE ที่ยอมรับใน v1.2 (E1) → ไม่บล็อก · **ข้อเสนอ (ไม่บังคับ · platform รอบหน้า):** ค่า EXDATE ที่มี `TZID` เดียวกับ `defaultTz` หรือ floating ของ master ทั้งวัน ใช้ `plainDateTime.toPlainDate()` ได้เลยโดยไม่ต้องผ่าน Instant (ผลเท่ากัน) จะได้ต้นทุนเท่าฐาน
@@ -197,3 +199,61 @@ $ node node_modules/tsx/dist/cli.mjs <scratch>/ex1.mts <scratch> {789616f,HEAD} 
 ### สิ่งที่ตรวจไม่ได้ (รอบ 2)
 - ไม่ได้รัน `npm test` ทั้งชุด, `npm run build`, Playwright E2E (ใช้ผล `qa` + CI) · ไม่ได้รันชุด `tests/auth/must-change-pin.test.ts` และ `tests/release`/`tests/ops` ซ้ำ เพราะ `b752fc3..1566c93` ไม่แตะไฟล์ที่เกี่ยว (แตะเฉพาะ `ics-import.ts` + เทสต์ + เอกสาร)
 - ตัวเลขเวลาวัดบน Windows ที่มี agent อื่นทำงาน (โหลด 2–28%) · ค่า absolute บน Vercel อาจต่าง
+
+## ตรวจซ้ำรอบ 3 (L3) (HEAD `72ca16e`)
+วันที่ 2026-11-29 · ผู้ตรวจ `security` (คนละ agent กับ `platform`) · `git diff --stat 1566c93 HEAD` = `src/lib/calendar/ics-import.ts`, `tests/calendar/ics-import.test.ts`, รายงานนี้ · ใช้ `git archive 72ca16e src/lib/calendar` ไปไว้นอก repo (`R3`) เทียบกับ working tree แบบไม่สน CR = เหมือนกัน · ฐาน = `789616f` · รอบ 2 = `1566c93` · **ตอนวัดมี `qa` รัน `npm test` พร้อมกัน** ชุดแรกจึงแกว่งมาก รายงานทั้งสองชุด
+
+### 1) อ่านโค้ด 📖
+- `ics-import.ts:760-777` `addExclusion`: ถ้า `parsed.eventTz === projectTz` (floating ทุกค่า เพราะ `parseExdates` ส่ง `eventTz` ตัวเดียวกันเป็นทั้ง defaultTz และ projectTz · TZID ที่ resolve แล้วตรงกัน · `Z` เมื่อ projectTz = `UTC`) จะใช้ `parsed.zoned.toPlainDate()` — `zoned` คือ `pdt.toZonedDateTime(tz, 'compatible')` ตัวเดียวกับที่ใช้คิด `epochMs` จึงเป็น instant เดียวกันใน tz เดียวกัน = ผลเท่าการฉายผ่าน Instant รวม DST gap · ค่าอื่นไปทาง `projectEpochToDate`
+- `:780-829` แคช `tz → epochMs → วัน` · ผลขึ้นกับ (tz, epochMs) เท่านั้น จึงแคชได้โดยผลไม่เปลี่ยน · `withTimeZone(tz)` + `offsetNanoseconds` ไม่ throw (tz มาจาก `resolveIcsTimeZone`/`defaultTz` ที่ตรวจแล้ว · offset ของ IANA เป็นวินาทีเต็ม หาร 1e6 แล้วได้จำนวนเต็ม · `Math.floor` ใช้กับค่าติดลบได้ถูก)
+- **ขนาดแคช ✅ จำกัด ไม่ใช่ช่องใหม่:** สร้างใหม่ทุกครั้งที่เรียก `parseIcsToBusy` (`:1510` อยู่ใน `ctx` ภายในฟังก์ชัน · ไม่มีแคชระดับ module จึงไม่ค้างข้ามคำขอและไม่รั่วข้ามผู้ใช้/กลุ่ม) · ใช้เฉพาะ master ทั้งวัน (EXDATE) และ `RECURRENCE-ID` แบบ `Z`/`TZID` ของสาขาทั้งวัน (`:1690` · ผ่าน `consumeOverrideResolutions` ก่อนแล้ว) ซึ่ง projectTz = `defaultTz` เสมอ → ในทางปฏิบัติมีคีย์ tz ตัวเดียว · จำนวน entry ≤ จำนวนค่า datetime ที่ไม่ซ้ำในไฟล์ ซึ่งถูกจำกัดด้วย `MAX_EXDATES_PER_EVENT = 200` ต่อ VEVENT และขนาด 512 KB (≥ 16 ไบต์ต่อค่า) → ไม่เกิน ~33,000 entry (เคสแย่สุด `ex2` = 31,400) · ระดับเดียวกับที่ `Set` ต่อ event ถืออยู่แล้ว
+- `:1693` floating ของ `RECURRENCE-ID` ในสาขาทั้งวัน: ตีความใน `eventTz` แล้วอ่านวันจาก zoned เดียวกัน = ผลเดิม · ยังอยู่หลัง `consumeOverrideResolutions` (งบ M1 ไม่เปลี่ยน)
+- `isoDateFromEpochDay` (`:789`) เป็น export ใหม่ ใช้โดยเทสต์เท่านั้น · ไม่รับ input จากผู้ใช้โดยตรง
+
+### 2) `isoDateFromEpochDay` ✅
+- เทียบ Temporal ทุกวัน epoch day −27,569 … 86,372 (`1894-07-09` … `2206-06-25` = ช่วงที่รับ 1900–2200 ± ~5 ปี) → n=113,942 **bad=0**
+- นอกช่วง (เข้าไม่ถึงจากโค้ด เพราะปีถูกจำกัด 1900–2200 ที่ `:433`/`:464` และ offset ไม่เกิน ±1 วัน): ปี < 1000 ได้ปีที่ไม่เติมศูนย์ (`0-03-01` เทียบกับ Temporal `0000-03-01`) · ปี > 9999 ไม่มี `+` · ค่าที่ไม่ใช่จำนวนเต็ม/NaN ได้สตริงแปลก — แต่ไม่ throw ทุกค่า · ไม่นับเป็นข้อพบเพราะเข้าไม่ถึง (คอมเมนต์ `:786` ระบุช่วงไว้แล้ว)
+
+### 3) ผลเท่าเดิม ✅ / ไม่มีช่อง crash ✅
+- differential ใหม่ `l3chk.mts` 6,000 ไฟล์สุ่ม (1–12 ซีรีส์ · master ทั้งวัน 2/3 · ปี 1900/1901/2011/2026/2027/2199/2200 · tz 17 แบบรวม `Pacific/Apia`, `Australia/Lord_Howe`, `America/Santiago`, `Etc/GMT±`, ชื่อ Windows · เวลาใกล้เที่ยงคืนและ DST gap/fold · EXDATE แบบ DATE/TZID/Z/floating หลายค่า · RECURRENCE-ID ทุกรูป ± CANCELLED · UID ซ้ำ · defaultTz 6 แบบ) เทียบกับ `1566c93` → **same=6000 diff=0 · threw=0 · TOO_LARGE=0** (มี items ไม่ว่าง 1,194 ไฟล์)
+- `byp.mts` differential 3,000 ไฟล์ (R3 เทียบ `1566c93`) → same=3000 diff=0 headTooLarge=0 · `diff121.mts` RRULE 4,000 กฎ (R3 เทียบ `0e61f56`) → same=4000 diff=0
+- `fuzz121.mts` บน R3 → prototype-key ทุกเคส skipped · `Object.prototype` ไม่มี key เพิ่ม · I3 fuzz cases=20000 **threw=0**
+
+### 4) ชุดโจมตี M1 ✅ ยัง `TOO_LARGE` ครบ (`sec121.mts` / `byp.mts` บน R3 · เครื่องมีโหลด)
+- M1-1..5 median 3.49–7.84 ms · N1–N5, N7–N9 4.89–10.19 ms → `TOO_LARGE` · N6 21.98 ms `ok items=500` · R2/R3 2.46 / 6.17 ms `TOO_LARGE` · R1 4.69 ms `ok` · E1 54.48 ms `ok` · L4 a–e: JSON ของ R3 เท่ากับ `0e61f56` = true ทั้ง 5 ไฟล์
+- `byp.mts`: B1 (20×10) / B3 / B5 / B6 / B6b × 11 tz → `TOO_LARGE` เหมือนรอบ 2 · B6b × 10 tz `ok` · B7/B8 เท่าเดิม
+
+### 5) เวลา L3 (process ใหม่ทุกครั้ง · median ของ 11 รอบ · ms)
+ใช้ชุดที่วัดตอนเครื่องค่อนข้างว่าง (`ex2` รอบที่ 3–4) เป็นตัวเลขหลัก · ชุดแรกที่ `qa` รันพร้อมกันแกว่ง 64–193 ms ทั้งสามรุ่น
+
+| ไฟล์ (~521 KB · master ทั้งวัน × 200 EXDATE) | `789616f` | `1566c93` (รอบ 2) | `72ca16e` |
+|---|---|---|---|
+| `ex2` floating (ค่าไม่ซ้ำทุก master) | 73.3 / 74.0 | 101.2 / 102.2 | **75.9 / 75.1** |
+| `ex2` TZID=Asia/Tokyo (ฉายข้าม tz · แคช miss ทุกค่า) | 72.3 / 74.4 | 102.5 / 106.5 | **87.1 / 87.6** |
+| `ex2` Z (แคช miss ทุกค่า) | 62.4 / 63.2 | 91.4 / 93.3 | **79.4 / 81.9** |
+| `ex1` floating / TZID / Z (ค่าซ้ำข้าม master · ชุดมีโหลด ×2) | 95.1–127.0 / 104.1–118.0 / 71.5–72.0 | 127.2–160.4 / 120.0–147.9 / 108.8–149.8 | **95.4–100.8 / 68.4–91.9 / 64.1–87.3** |
+| `ex1` master timed tz ไม่ซ้ำ × EXDATE TZID | 77.8 | — | 57.4 |
+
+- ประเมิน: floating กลับมาเท่าฐาน · Z/TZID ข้าม tz ในเคสแย่สุดเหลือ ~1.2–1.3× ของฐาน (แคชช่วยเฉพาะค่าที่ซ้ำ) แต่ยังต่ำกว่า 100 ms และเร็วกว่ารอบ 2 · ตรงกับตัวเลขของ `platform` (ex2 75–87 เทียบฐาน 64–74) → **ปิด L3** ส่วนต่างที่เหลือเป็นงานเชิงเส้นตามขนาดไฟล์ที่มีเพดาน ไม่บล็อก
+
+### 6) คำสั่งที่รันเอง + ผลจริง (HEAD `72ca16e`)
+```
+$ git archive 72ca16e src/lib/calendar | tar -x -C <scratch>/v/R3 ; diff --strip-trailing-cr -r <scratch>/v/R3/src/lib/calendar src/lib/calendar
+→ เหมือนกัน
+$ node node_modules/tsx/dist/cli.mjs <scratch>/r3/l3chk.mts <scratch> 6000
+→ iso range -27569..86372 (1894-07-09..2206-06-25): n=113942 bad=0
+→ differential R3 vs 1566c93: files=6000 same=6000 diff=0 threwR3=0 tooLargeR3=0 nonEmptyItems=1194
+$ node node_modules/tsx/dist/cli.mjs <scratch>/r3/fuzz121.mts <scratch>
+→ all prototype-key cases -> skipped (rrule/invalid) · Object.prototype polluted keys: [] · I3 fuzz: cases=20000 threw=0 ok=20000
+$ node node_modules/tsx/dist/cli.mjs <scratch>/r3/diff121.mts <scratch>      → same=4000 diff=0
+$ node node_modules/tsx/dist/cli.mjs <scratch>/r3/sec121.mts <scratch>       → ตาม (4)
+$ node node_modules/tsx/dist/cli.mjs <scratch>/r3/byp.mts <scratch> "" 7     → ตาม (4) · differential same=3000 diff=0 headTooLarge=0
+$ node node_modules/tsx/dist/cli.mjs <scratch>/{ex1,ex2}.mts <scratch> {789616f,HEAD,R3} {floating,tzid,z} [timed]   (ex1 ×2 · ex2 ×4)
+→ ตาม (5)
+$ npx vitest run tests/calendar/ics-import.test.ts tests/calendar/ics-tzid-guard.test.ts tests/busy/ics-import-api.test.ts --reporter=agent
+ Test Files  3 passed (3)
+      Tests  72 passed (72)
+```
+
+### สิ่งที่ตรวจไม่ได้ (รอบ 3)
+- ไม่ได้รัน `npm test` ทั้งชุด, lint, typecheck, build, E2E (`qa` กำลังรันอยู่ · ใช้ผลของ `qa` + CI) · ตัวเลขเวลาวัดบน Windows ขณะ `qa` ใช้ CPU · ค่า absolute บน Vercel อาจต่าง
