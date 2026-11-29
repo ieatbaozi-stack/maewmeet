@@ -731,7 +731,7 @@ function createExclusionSet(): ExclusionSet {
 }
 
 /**
- * projectTz = tz ที่ใช้เทียบวันของ instance (all-day = defaultTz) · datetime ฉาย instant ผ่าน tz นี้ก่อนตัดวัน
+ * projectTz = tz ที่ใช้เทียบวันของ instance (= eventTz ของ master · all-day = defaultTz) · datetime ฉาย instant ผ่าน tz นี้ก่อนตัดวัน
  * ไม่ใช้ wall date ของ TZID/UTC ในไฟล์ตรงๆ (qa 🟢4 · V1_2_1 I3)
  */
 function addExclusion(set: ExclusionSet, parsed: ParsedDateValue, projectTz: string): void {
@@ -745,12 +745,11 @@ function addExclusion(set: ExclusionSet, parsed: ParsedDateValue, projectTz: str
   }
 }
 
-function parseExdates(
-  entries: readonly PropEntry[] | undefined,
-  defaultTz: string,
-  projectTz: string,
-  target: ExclusionSet,
-): boolean {
+/**
+ * eventTz = tz ของ DTSTART ของ master: ใช้ทั้งตีความ EXDATE floating (ไม่มี Z/TZID) และฉายวันก่อนตัด
+ * เหมือน UNTIL floating (V1_2_1 I3) · EXDATE ที่มี Z / TZID / VALUE=DATE ไม่ขึ้นกับ eventTz ในการตีความ
+ */
+function parseExdates(entries: readonly PropEntry[] | undefined, eventTz: string, target: ExclusionSet): boolean {
   if (!entries || entries.length === 0) return true;
   let total = 0;
   for (const entry of entries) {
@@ -760,8 +759,8 @@ function parseExdates(
       if (!tok) continue;
       total++;
       if (total > MAX_EXDATES_PER_EVENT) return false;
-      const parsed = parseDateTimeToken({ value: tok, params: entry.params }, defaultTz);
-      if (parsed) addExclusion(target, parsed, projectTz);
+      const parsed = parseDateTimeToken({ value: tok, params: entry.params }, eventTz);
+      if (parsed) addExclusion(target, parsed, eventTz);
     }
   }
   return true;
@@ -1185,10 +1184,13 @@ type EventProcessOutcome =
   | { readonly status: 'none' }
   | { readonly status: 'too_large' };
 
+/** คืน ExclusionSet ของ RECURRENCE-ID ต่อ UID ตีความ/ฉายด้วย eventTz ของ master (แคชต่อคู่ tz+UID) */
+type OverrideResolver = (uid: string, eventTz: string) => ExclusionSet | undefined;
+
 function processRawEvent(
   ev: RawEvent,
   ctx: ParseCtx,
-  overridesByUid: ReadonlyMap<string, ExclusionSet>,
+  overridesFor: OverrideResolver,
   remainingItemBudget: number,
 ): EventProcessOutcome {
   // ลำดับการกรอง: cancelled → transparent → (multiple RRULE / RECURRENCE-ID+RRULE) → dtstart → ...
@@ -1260,10 +1262,10 @@ function processRawEvent(
   if (!rule) return { status: 'skip', reason: 'rrule' };
 
   const exclusions = createExclusionSet();
-  if (!parseExdates(ev.exdates, ctx.defaultTz, eventTz, exclusions)) {
+  if (!parseExdates(ev.exdates, eventTz, exclusions)) {
     return { status: 'skip', reason: 'rrule' };
   }
-  const uidOverrides = ev.uid ? overridesByUid.get(ev.uid) : undefined;
+  const uidOverrides = ev.uid ? overridesFor(ev.uid, eventTz) : undefined;
 
   const dtstartPlainDate = start.kind === 'date' ? start.plainDate : start.plainDateTime.toPlainDate();
   const spanPadDays =
@@ -1504,23 +1506,37 @@ export function parseIcsToBusy(raw: string, options: ParseIcsOptions): ParseIcsR
 
   // เฟส 2: รวม RECURRENCE-ID ต่อ UID (รวมตัวที่ STATUS:CANCELLED ด้วย เพื่อตัด instance เดิมออกจาก master RRULE)
   // UID อยู่แค่ในตัวแปร local นี้ ไม่ส่งออก/ไม่เก็บ/ไม่ log
-  const overridesByUid = new Map<string, ExclusionSet>();
-  const overrideCounts = new Map<string, number>();
+  // เก็บ PropEntry ดิบไว้ก่อน (≤ 200 ต่อ UID) เพราะ RECURRENCE-ID floating ต้องตีความตาม eventTz ของ master (V1_2_1 I3)
+  // ซึ่งรู้ตอนเฟส 3 · ความถูกต้องของรูปแบบไม่ขึ้นกับ tz จึงกรองตัวผิดรูปทิ้งที่นี่ด้วย defaultTz (นับเพดานเหมือนเดิม)
+  const overrideEntriesByUid = new Map<string, PropEntry[]>();
   for (const ev of rawEvents) {
     if (!ev.uid || !ev.recurrenceId) continue;
-    const count = overrideCounts.get(ev.uid) ?? 0;
-    if (count >= MAX_EXDATES_PER_EVENT) continue;
-    const parsedRec = parseDateTimeToken(ev.recurrenceId, defaultTz);
-    if (!parsedRec) continue;
-    let set = overridesByUid.get(ev.uid);
+    let entries = overrideEntriesByUid.get(ev.uid);
+    if (entries && entries.length >= MAX_EXDATES_PER_EVENT) continue;
+    if (!parseDateTimeToken(ev.recurrenceId, defaultTz)) continue;
+    if (!entries) {
+      entries = [];
+      overrideEntriesByUid.set(ev.uid, entries);
+    }
+    entries.push(ev.recurrenceId);
+  }
+  const overrideSetCache = new Map<string, ExclusionSet>();
+  const overridesFor: OverrideResolver = (uid, eventTz) => {
+    const entries = overrideEntriesByUid.get(uid);
+    if (!entries) return undefined;
+    // ชื่อ tz ไม่มีอักขระขึ้นบรรทัดใหม่ → คั่นคีย์ด้วย \n ได้ไม่ชนกัน · แคชกันคิดซ้ำเมื่อหลาย master ใช้ UID เดียวกัน
+    const key = `${eventTz}\n${uid}`;
+    let set = overrideSetCache.get(key);
     if (!set) {
       set = createExclusionSet();
-      overridesByUid.set(ev.uid, set);
+      for (const entry of entries) {
+        const parsed = parseDateTimeToken(entry, eventTz);
+        if (parsed) addExclusion(set, parsed, eventTz);
+      }
+      overrideSetCache.set(key, set);
     }
-    // RECURRENCE-ID แบบ datetime ใช้ตัดวันเฉพาะ master all-day ซึ่งเทียบวันใน defaultTz (= eventTz ของ all-day)
-    addExclusion(set, parsedRec, defaultTz);
-    overrideCounts.set(ev.uid, count + 1);
-  }
+    return set;
+  };
 
   // เฟส 3: แปลง VEVENT ทั้งหมด (รวมขยาย RRULE ใต้เพดาน maxItems)
   const skipped: IcsSkipCounts = {
@@ -1536,7 +1552,7 @@ export function parseIcsToBusy(raw: string, options: ParseIcsOptions): ParseIcsR
 
   for (const ev of rawEvents) {
     const remaining = maxItems - items.length;
-    const outcome = processRawEvent(ev, ctx, overridesByUid, remaining);
+    const outcome = processRawEvent(ev, ctx, overridesFor, remaining);
     if (outcome.status === 'too_large') {
       return { ok: false, error: 'TOO_LARGE', limit: 'events', max: maxItems };
     }

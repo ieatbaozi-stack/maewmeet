@@ -1196,3 +1196,80 @@ describe('v1.2.1 I1–I3 — งบเดือนอดีตแยก, Object.
     }
   });
 });
+
+describe('v1.2.1 I3 (ต่อ) — EXDATE / RECURRENCE-ID แบบ floating ตีความตาม eventTz ของ master', () => {
+  const nyMaster = (extra: readonly string[]) =>
+    [
+      'BEGIN:VEVENT',
+      'UID:ny-master@test',
+      'SUMMARY:NY Master',
+      'DTSTART;TZID=America/New_York:20261124T200000',
+      'DURATION:PT1H',
+      'RRULE:FREQ=DAILY;COUNT=5',
+      ...extra,
+      'END:VEVENT',
+    ].join('\r\n');
+  const startsOf = (ics: string) => {
+    const r = parseIcsToBusy(ics, { nowMs: NOW_MS });
+    expect(r.ok).toBe(true);
+    return r.ok ? r.items.filter((x) => x.title === 'NY Master').map((x) => `${x.startDate} ${x.startTime}`) : [];
+  };
+  // NY 20:00 EST = 08:00 วันถัดไปที่กรุงเทพฯ → instance NY 11-24..11-28 = BKK 11-25..11-29
+  const all = ['2026-11-25 08:00', '2026-11-26 08:00', '2026-11-27 08:00', '2026-11-28 08:00', '2026-11-29 08:00'];
+
+  it('EXDATE floating (ไม่มี Z/TZID) บน master TZID=America/New_York ตัด instance NY ตัวที่ตรง (ไม่ตีความเป็น Asia/Bangkok)', () => {
+    // floating 2026-11-25 20:00 → NY 11-25 20:00 = instance ที่ 2 (ถ้าตีความเป็นกรุงเทพฯ จะไม่ตรง instance ใดเลย)
+    expect(startsOf(wrap(nyMaster(['EXDATE:20261125T200000'])))).toEqual([all[0], ...all.slice(2)]);
+    // หลายค่าในบรรทัดเดียว + ค่าที่ไม่ตรง instance (BKK 08:00 แบบ floating = NY 08:00 ไม่มี instance) ไม่ตัดอะไรเพิ่ม
+    expect(startsOf(wrap(nyMaster(['EXDATE:20261126T200000,20261127T080000'])))).toEqual([
+      all[0],
+      all[1],
+      ...all.slice(3),
+    ]);
+  });
+
+  it('RECURRENCE-ID floating ของ UID เดียวกันตีความตาม eventTz ของ master (ก่อนหรือหลัง master ก็ได้)', () => {
+    const override = [
+      'BEGIN:VEVENT',
+      'UID:ny-master@test',
+      'RECURRENCE-ID:20261127T200000',
+      'STATUS:CANCELLED',
+      'DTSTART;TZID=America/New_York:20261127T200000',
+      'DURATION:PT1H',
+      'END:VEVENT',
+    ].join('\r\n');
+    const expected = [...all.slice(0, 3), all[4]];
+    expect(startsOf(wrap([override, nyMaster([])].join('\r\n')))).toEqual(expected);
+    expect(startsOf(wrap([nyMaster([]), override].join('\r\n')))).toEqual(expected);
+  });
+
+  it('กรณีตามมาตรฐานผลเดิม: EXDATE/RECURRENCE-ID ที่มี TZID หรือ Z และ master floating + EXDATE floating', () => {
+    expect(startsOf(wrap(nyMaster(['EXDATE;TZID=America/New_York:20261125T200000'])))).toEqual([all[0], ...all.slice(2)]);
+    // NY 11-26 20:00 EST = 2026-11-27 01:00Z
+    expect(startsOf(wrap(nyMaster(['EXDATE:20261127T010000Z'])))).toEqual([all[0], all[1], ...all.slice(3)]);
+    const overrideZ = [
+      'BEGIN:VEVENT',
+      'UID:ny-master@test',
+      'RECURRENCE-ID;TZID=America/New_York:20261128T200000',
+      'STATUS:CANCELLED',
+      'DTSTART;TZID=America/New_York:20261128T200000',
+      'DURATION:PT1H',
+      'END:VEVENT',
+    ].join('\r\n');
+    expect(startsOf(wrap([nyMaster([]), overrideZ].join('\r\n')))).toEqual(all.slice(0, 4));
+
+    // master floating (eventTz = defaultTz) + EXDATE floating → ตีความเป็น Asia/Bangkok เหมือนเดิม
+    const floating = wrap(
+      [
+        'BEGIN:VEVENT',
+        'SUMMARY:NY Master',
+        'DTSTART:20261124T090000',
+        'DURATION:PT1H',
+        'RRULE:FREQ=DAILY;COUNT=3',
+        'EXDATE:20261125T090000',
+        'END:VEVENT',
+      ].join('\r\n'),
+    );
+    expect(startsOf(floating)).toEqual(['2026-11-24 09:00', '2026-11-26 09:00']);
+  });
+});
