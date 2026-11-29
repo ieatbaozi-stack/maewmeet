@@ -16,9 +16,10 @@
 ### Security
 - นำเข้า `.ics`: ค่า `WKST`/`BYDAY` จากไฟล์ถูกค้นด้วย `Object.hasOwn` (ค่าอย่าง `toString` หรือ `__proto__` ไม่หลุดเข้าตารางค้นหา แต่นับเป็นนัดซ้ำที่ข้ามไป `skipped.rrule`)
 - เพิ่มเทสต์ยืนยันว่า route นำเข้า `.ics` ตรวจ session/ด่านบัญชีก่อนอ่าน body แม้ body ไม่ใช่ JSON และใหญ่เกิน 64 KB (anonymous → 401 · ระงับบัญชี → 401 · ต้องเปลี่ยน PIN → 403)
+- นำเข้า `.ics`: ไฟล์ที่มี `RECURRENCE-ID`/`EXDATE` จำนวนมากร่วมกับหลายเขตเวลาถูกจำกัดงบรวมต่อไฟล์ (`MAX_TOTAL_OVERRIDE_RESOLUTIONS = 2_000` · เกินตอบ `413 ICS_TOO_LARGE`) และค่าที่ไม่ขึ้นกับเขตเวลาถูก parse ครั้งเดียว — แก้ M1 จากการตรวจความปลอดภัยรอบนี้ (ขยายการคำนวณ ~30 เท่า)
 
 ### Changed
-- เทสต์รันบน Windows ได้: CLI ของ `scripts/release.ts` ในเทสต์เรียกผ่าน Node + tsx ข้ามแพลตฟอร์ม, เทสต์ที่อ่านไฟล์ config ทน line ending แบบ CRLF, และการลบโฟลเดอร์ชั่วคราวในเทสต์ลองซ้ำเมื่อเจอ `EPERM` → ไม่ต้องใช้ `--skip-gates` ตอนออกรุ่นบนเครื่อง Windows
+- เทสต์รันบน Windows ได้ (ไม่แตะโค้ดแอป): เทสต์ที่เรียก CLI (`release`, `admin-reset-pin`, `pepper-fingerprint`) เรียก tsx ผ่าน `process.execPath` ข้ามแพลตฟอร์ม · `manual-delete-sql.test.ts` ทน line ending แบบ CRLF · `vitest.config.ts` บน Windows ที่ไม่ใช่ CI ลดจำนวน worker เหลือครึ่งหนึ่งของ core และขยาย `testTimeout`/`hookTimeout` (CI ไม่เปลี่ยน) → ไม่ต้องใช้ `--skip-gates` ตอนออกรุ่นบนเครื่อง Windows
 - เอกสาร: คอมเมนต์หัว `scripts/release.ts` ระบุครบ 5 ไฟล์เอกสารที่ขยับเลขรุ่น · บันทึกผลยืนยัน v1.2.0 บน production, ปรับ `docs/NEXT_PHASE.md` และ ADR 0017 (ภาคผนวก v1.2.1) ให้ตรงสถานะปัจจุบัน
 
 ## [1.2.0] - 2026-11-25
