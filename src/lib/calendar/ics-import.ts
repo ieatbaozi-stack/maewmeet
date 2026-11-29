@@ -419,6 +419,8 @@ type ParsedDateValue =
       readonly year: number;
       readonly plainDateTime: Temporal.PlainDateTime;
       readonly eventTz: string;
+      /** instant เดียวกับ epochMs ใน eventTz (ได้มาตอน parse อยู่แล้ว) · ใช้ตัดวันโดยไม่ต้องสร้าง Instant ใหม่ (security-v1.2.1 L3) */
+      readonly zoned: Temporal.ZonedDateTime;
       /** true = ไม่มี Z และไม่มี TZID → ตีความตาม tz ที่ผู้เรียกส่งมา (defaultTz / eventTz ของ master) */
       readonly floating: boolean;
     };
@@ -471,12 +473,14 @@ function parseDateTimeToken(prop: PropEntry, defaultTz: string): ParsedDateValue
   }
 
   if (isUtc) {
+    const zoned = pdt.toZonedDateTime('UTC');
     return {
       kind: 'datetime',
-      epochMs: pdt.toZonedDateTime('UTC').epochMilliseconds,
+      epochMs: zoned.epochMilliseconds,
       year,
       plainDateTime: pdt,
       eventTz: 'UTC',
+      zoned,
       floating: false,
     };
   }
@@ -485,23 +489,27 @@ function parseDateTimeToken(prop: PropEntry, defaultTz: string): ParsedDateValue
   if (rawTzid !== undefined) {
     const resolved = resolveIcsTimeZone(rawTzid);
     if (!resolved) return null;
+    const zoned = pdt.toZonedDateTime(resolved, { disambiguation: 'compatible' });
     return {
       kind: 'datetime',
-      epochMs: pdt.toZonedDateTime(resolved, { disambiguation: 'compatible' }).epochMilliseconds,
+      epochMs: zoned.epochMilliseconds,
       year,
       plainDateTime: pdt,
       eventTz: resolved,
+      zoned,
       floating: false,
     };
   }
 
   // Floating time → defaultTz
+  const zoned = pdt.toZonedDateTime(defaultTz, { disambiguation: 'compatible' });
   return {
     kind: 'datetime',
-    epochMs: pdt.toZonedDateTime(defaultTz, { disambiguation: 'compatible' }).epochMilliseconds,
+    epochMs: zoned.epochMilliseconds,
     year,
     plainDateTime: pdt,
     eventTz: defaultTz,
+    zoned,
     floating: true,
   };
 }
@@ -745,18 +753,78 @@ function createExclusionSet(): ExclusionSet {
  * projectTz = tz ที่ใช้เทียบวันของ instance (= eventTz ของ master · all-day = defaultTz) · datetime ฉาย instant ผ่าน tz นี้ก่อนตัดวัน
  * ไม่ใช้ wall date ของ TZID/UTC ในไฟล์ตรงๆ (qa 🟢4 · V1_2_1 I3)
  * projectTz = null → ไม่ฉายวัน (master แบบ timed อ่านแค่ epochs/dates · security-v1.2.1 M1)
+ * ค่า floating / TZID ที่ resolve แล้วเท่ากับ projectTz: `zoned` คือ instant เดียวกันใน tz เดียวกันอยู่แล้ว →
+ * อ่านวันจาก `zoned` ตรงๆ (เท่าการฉายผ่าน Instant ทุกกรณี รวม DST gap ที่เลื่อนข้ามวัน) · Z / TZID ที่ต่างจาก
+ * projectTz จริงเท่านั้นที่ต้องฉายผ่าน tz (แคชต่อไฟล์) (security-v1.2.1 L3)
  */
-function addExclusion(set: ExclusionSet, parsed: ParsedDateValue, projectTz: string | null): void {
+function addExclusion(
+  set: ExclusionSet,
+  parsed: ParsedDateValue,
+  projectTz: string | null,
+  cache: ProjectedDateCache,
+): void {
   if (parsed.kind === 'date') {
     set.dates.add(parsed.date);
   } else {
     set.epochs.add(parsed.epochMs);
-    if (projectTz !== null) set.dateFromDateTime.add(projectEpochToDate(parsed.epochMs, projectTz));
+    if (projectTz === null) return;
+    set.dateFromDateTime.add(
+      parsed.eventTz === projectTz
+        ? parsed.zoned.toPlainDate().toString()
+        : projectEpochToDate(parsed.epochMs, projectTz, cache, parsed.zoned),
+    );
   }
 }
 
-function projectEpochToDate(epochMs: EpochMs, tz: string): DateISO {
-  return Temporal.Instant.fromEpochMilliseconds(epochMs).toZonedDateTimeISO(tz).toPlainDate().toString();
+/** แคชผลฉาย instant → วันท้องถิ่น ต่อไฟล์: tz → epochMs → วัน (security-v1.2.1 L3) */
+type ProjectedDateCache = Map<string, Map<EpochMs, DateISO>>;
+
+const pad2Iso = (n: number): string => (n < 10 ? `0${n}` : String(n));
+
+/**
+ * epoch day (นับจาก 1970-01-01 · ติดลบได้) → 'YYYY-MM-DD' ตามปฏิทิน proleptic Gregorian (ผกผันของ days_from_civil
+ * ของ H. Hinnant — เลขจำนวนเต็มล้วน) · ใช้กับปีที่ ICS รับ (1900–2200 ± 1 วัน) ซึ่งเป็นเลข 4 หลักเสมอ
+ * เทสต์เทียบ Temporal ทุกวันในช่วงนั้นอยู่ใน tests/calendar/ics-import.test.ts
+ */
+export function isoDateFromEpochDay(epochDay: number): DateISO {
+  const z = epochDay + 719_468;
+  const era = Math.floor(z / 146_097);
+  const doe = z - era * 146_097;
+  const yoe = Math.floor((doe - Math.floor(doe / 1_460) + Math.floor(doe / 36_524) - Math.floor(doe / 146_096)) / 365);
+  const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
+  const mp = Math.floor((5 * doy + 2) / 153);
+  const day = doy - Math.floor((153 * mp + 2) / 5) + 1;
+  const month = mp < 10 ? mp + 3 : mp - 9;
+  const year = yoe + era * 400 + (month <= 2 ? 1 : 0);
+  return `${year}-${pad2Iso(month)}-${pad2Iso(day)}`;
+}
+
+/**
+ * ฉาย instant เป็นวันท้องถิ่นใน tz · ผลขึ้นกับ (tz, epochMs) เท่านั้น → แคชต่อไฟล์ได้โดยผลไม่เปลี่ยน
+ * zoned (ถ้ามี) = instant เดียวกับ epochMs ใน tz อื่น → withTimeZone ได้ instant เดียวกันโดยไม่ต้องสร้าง Instant ใหม่
+ * วัน = floor((epochMs + offset ของ tz ณ instant นั้น) / 1 วัน) — Temporal คิด toPlainDate จากค่าเดียวกันนี้
+ * จึงเท่า `toPlainDate().toString()` ทุกไบต์ แต่ไม่ต้องสร้าง PlainDate (security-v1.2.1 L3)
+ */
+function projectEpochToDate(
+  epochMs: EpochMs,
+  tz: string,
+  cache: ProjectedDateCache,
+  zoned?: Temporal.ZonedDateTime,
+): DateISO {
+  let byEpoch = cache.get(tz);
+  if (!byEpoch) {
+    byEpoch = new Map();
+    cache.set(tz, byEpoch);
+  }
+  let date = byEpoch.get(epochMs);
+  if (date === undefined) {
+    const inTz = zoned
+      ? zoned.withTimeZone(tz)
+      : Temporal.Instant.fromEpochMilliseconds(epochMs).toZonedDateTimeISO(tz);
+    date = isoDateFromEpochDay(Math.floor((epochMs + inTz.offsetNanoseconds / 1_000_000) / 86_400_000));
+    byEpoch.set(epochMs, date);
+  }
+  return date;
 }
 
 /**
@@ -769,6 +837,7 @@ function parseExdates(
   eventTz: string,
   target: ExclusionSet,
   projectDates: boolean,
+  cache: ProjectedDateCache,
 ): boolean {
   if (!entries || entries.length === 0) return true;
   let total = 0;
@@ -780,7 +849,7 @@ function parseExdates(
       total++;
       if (total > MAX_EXDATES_PER_EVENT) return false;
       const parsed = parseDateTimeToken({ value: tok, params: entry.params }, eventTz);
-      if (parsed) addExclusion(target, parsed, projectDates ? eventTz : null);
+      if (parsed) addExclusion(target, parsed, projectDates ? eventTz : null, cache);
     }
   }
   return true;
@@ -1100,6 +1169,8 @@ type ParseCtx = {
   rruleEvaluatedDates: number;
   rrulePastMonthsUsed: number;
   overrideResolutionsUsed: number;
+  /** แคชผลฉาย instant → วันท้องถิ่นต่อไฟล์ · ค่าซ้ำข้าม master ไม่ต้องคำนวณ tz ใหม่ (security-v1.2.1 L3) */
+  readonly projectedDates: ProjectedDateCache;
 };
 
 type SingleOutcome =
@@ -1299,7 +1370,7 @@ function processRawEvent(
   if (!rule) return { status: 'skip', reason: 'rrule' };
 
   const exclusions = createExclusionSet();
-  if (!parseExdates(ev.exdates, eventTz, exclusions, start.kind === 'date')) {
+  if (!parseExdates(ev.exdates, eventTz, exclusions, start.kind === 'date', ctx.projectedDates)) {
     return { status: 'skip', reason: 'rrule' };
   }
   const uidOverrides = ev.uid ? overridesFor(ev.uid, eventTz, start.kind) : undefined;
@@ -1436,6 +1507,7 @@ export function parseIcsToBusy(raw: string, options: ParseIcsOptions): ParseIcsR
     rruleEvaluatedDates: 0,
     rrulePastMonthsUsed: 0,
     overrideResolutionsUsed: 0,
+    projectedDates: new Map(),
   };
 
   // เฟส 1: สแกนโครงสร้าง VCALENDAR / VEVENT แบบ single-pass (บังคับ END:VCALENDAR ปิดครบ · V1_2_CONTRACT H1)
@@ -1615,10 +1687,10 @@ export function parseIcsToBusy(raw: string, options: ParseIcsOptions): ParseIcsR
       } else {
         if (!consumeOverrideResolutions(work)) return 'too_large';
         const set = new Set<DateISO>();
-        for (const epochMs of entry.epochs) set.add(projectEpochToDate(epochMs, eventTz));
+        for (const epochMs of entry.epochs) set.add(projectEpochToDate(epochMs, eventTz, ctx.projectedDates));
         for (const pdt of entry.floating) {
-          const epochMs = pdt.toZonedDateTime(eventTz, { disambiguation: 'compatible' }).epochMilliseconds;
-          set.add(projectEpochToDate(epochMs, eventTz));
+          // floating ตีความใน eventTz = tz ที่ฉาย → วันของ zoned เท่าการฉายผ่าน Instant (security-v1.2.1 L3)
+          set.add(pdt.toZonedDateTime(eventTz, { disambiguation: 'compatible' }).toPlainDate().toString());
         }
         dateFromDateTime = set;
       }

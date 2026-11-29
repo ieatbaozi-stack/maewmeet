@@ -14,7 +14,9 @@ import {
   sanitizeIcsSummary,
   unescapeIcsText,
 } from '@/lib/calendar';
+import { isoDateFromEpochDay } from '@/lib/calendar/ics-import';
 import { checkVisibleName } from '@/lib/shared/name-rules';
+import { Temporal } from 'temporal-polyfill';
 
 // เวลาอ้างอิงตายตัว (ไม่เรียก Date.now): 2026-11-23 12:00 Asia/Bangkok
 const NOW_MS = parseLocalDateTime('2026-11-23', '12:00', 'Asia/Bangkok');
@@ -1375,5 +1377,102 @@ describe('v1.2.1 security M1 — RECURRENCE-ID × eventTz มีงบรวม�
     expect(of('TK')).toEqual(['2026-11-24 18:00', '2026-11-25 18:00', '2026-11-27 18:00', '2026-11-28 18:00']);
     // all-day: floating ตีความใน defaultTz (Asia/Bangkok) → วัน 11-26 ถูกตัด
     expect(of('AD')).toEqual(['2026-11-24', '2026-11-25', '2026-11-27', '2026-11-28']);
+  });
+});
+
+describe('v1.2.1 security L3 — ฉายวัน EXDATE ของ master ทั้งวันแบบเร็ว (ผลต้องเท่าการฉายผ่าน Instant)', () => {
+  const allDayDates = (ics: string, opts: { nowMs: number; defaultTz?: string }, title: string) => {
+    const r = parseIcsToBusy(ics, opts);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return [];
+    return r.items.filter((x) => x.title === title).map((x) => x.startDate);
+  };
+  const master = (title: string, dtstart: string, count: number, exdates: readonly string[]) =>
+    [
+      'BEGIN:VEVENT',
+      `SUMMARY:${title}`,
+      `DTSTART;VALUE=DATE:${dtstart}`,
+      `RRULE:FREQ=DAILY;COUNT=${count}`,
+      ...exdates,
+      'END:VEVENT',
+    ].join('\r\n');
+
+  it('isoDateFromEpochDay ตรงกับ Temporal ทุกวัน 1899-12-01 … 2201-01-31 (ครอบช่วงปีที่ ICS รับ ± ขอบ)', () => {
+    const epoch = Temporal.PlainDate.from('1970-01-01');
+    const end = Temporal.PlainDate.from('2201-01-31');
+    let d = Temporal.PlainDate.from('1899-12-01');
+    let n = 0;
+    let mismatches = 0;
+    while (Temporal.PlainDate.compare(d, end) <= 0) {
+      if (isoDateFromEpochDay(d.since(epoch, { largestUnit: 'day' }).days) !== d.toString()) mismatches++;
+      d = d.add({ days: 1 });
+      n++;
+    }
+    expect(n).toBe(110_000);
+    expect(mismatches).toBe(0);
+    // ขอบ epoch · ปีอธิกสุรทิน (2000 หาร 400 ลงตัว) · ปีศตวรรษที่ไม่อธิก (1900, 2100)
+    const day = (iso: string) => Temporal.PlainDate.from(iso).since(epoch, { largestUnit: 'day' }).days;
+    expect(isoDateFromEpochDay(0)).toBe('1970-01-01');
+    expect(isoDateFromEpochDay(-1)).toBe('1969-12-31');
+    expect(isoDateFromEpochDay(day('2000-02-28') + 1)).toBe('2000-02-29');
+    expect(isoDateFromEpochDay(day('2100-02-28') + 1)).toBe('2100-03-01');
+    expect(isoDateFromEpochDay(day('1900-02-28') + 1)).toBe('1900-03-01');
+  });
+
+  it('EXDATE TZID = defaultTz / floating บน master ทั้งวัน (เส้นทางเร็ว) และ Z / TZID อื่น ข้ามเที่ยงคืน + ค่าซ้ำข้าม master', () => {
+    const ics = wrap(
+      [
+        // TZID เดียวกับ defaultTz (Asia/Bangkok) — 23:59:59 ยังเป็นวันเดิม
+        master('SameTz', '20261124', 5, ['EXDATE;TZID=Asia/Bangkok:20261125T235959']),
+        // floating = defaultTz · 00:00:00 เป็นวันใหม่
+        master('Floating', '20261124', 5, ['EXDATE:20261126T000000']),
+        // 2026-11-25 17:00Z = 11-26 00:00 กรุงเทพฯ · NY 2026-11-26 12:00 = 11-27 00:00 กรุงเทพฯ
+        master('Z', '20261124', 5, ['EXDATE:20261125T170000Z']),
+        master('NY', '20261124', 5, ['EXDATE;TZID=America/New_York:20261126T120000']),
+        // ค่าเดียวกันหลาย master (ใช้แคชต่อไฟล์) ต้องได้ผลเท่ากันทุกตัว
+        master('Dup1', '20261124', 5, ['EXDATE:20261125T170000Z,20261127T090000']),
+        master('Dup2', '20261124', 5, ['EXDATE:20261125T170000Z,20261127T090000']),
+      ].join('\r\n'),
+    );
+    const opts = { nowMs: NOW_MS };
+    expect(allDayDates(ics, opts, 'SameTz')).toEqual(['2026-11-24', '2026-11-26', '2026-11-27', '2026-11-28']);
+    expect(allDayDates(ics, opts, 'Floating')).toEqual(['2026-11-24', '2026-11-25', '2026-11-27', '2026-11-28']);
+    expect(allDayDates(ics, opts, 'Z')).toEqual(['2026-11-24', '2026-11-25', '2026-11-27', '2026-11-28']);
+    expect(allDayDates(ics, opts, 'NY')).toEqual(['2026-11-24', '2026-11-25', '2026-11-26', '2026-11-28']);
+    expect(allDayDates(ics, opts, 'Dup1')).toEqual(['2026-11-24', '2026-11-25', '2026-11-28']);
+    expect(allDayDates(ics, opts, 'Dup2')).toEqual(['2026-11-24', '2026-11-25', '2026-11-28']);
+  });
+
+  it('ข้ามปี + ปีอธิกสุรทิน: EXDATE Z / TZID อื่นที่ตกวัน 1 ม.ค. และ 29 ก.พ. ตามเวลากรุงเทพฯ', () => {
+    const now = parseLocalDateTime('2027-12-30', '12:00', 'Asia/Bangkok');
+    const ics = wrap(
+      [
+        // 2027-12-31 17:00Z = 2028-01-01 00:00 กรุงเทพฯ
+        master('NewYear', '20271230', 4, ['EXDATE:20271231T170000Z']),
+        // 2028-02-28 20:00Z = 02-29 03:00 · NY 2028-02-29 12:00 = 03-01 00:00 กรุงเทพฯ
+        master('Leap', '20280227', 5, ['EXDATE:20280228T200000Z', 'EXDATE;TZID=America/New_York:20280229T120000']),
+      ].join('\r\n'),
+    );
+    const opts = { nowMs: now };
+    expect(allDayDates(ics, opts, 'NewYear')).toEqual(['2027-12-30', '2027-12-31', '2028-01-02']);
+    expect(allDayDates(ics, opts, 'Leap')).toEqual(['2028-02-27', '2028-02-28', '2028-03-02']);
+  });
+
+  it('DST gap ข้ามวัน (Pacific/Apia ข้าม 2011-12-30 ทั้งวัน): TZID = defaultTz / floating ได้วันเดียวกับการฉายผ่าน Instant', () => {
+    const tz = 'Pacific/Apia';
+    const now = parseLocalDateTime('2011-12-28', '12:00', tz);
+    // 2011-12-30 10:00 ไม่มีจริงที่ Apia → disambiguation compatible = 2011-12-31 10:00 → ตัด 12-31 (ไม่ใช่ 12-30)
+    const ics = wrap(
+      [
+        master('SameTz', '20111229', 4, [`EXDATE;TZID=${tz}:20111230T100000`]),
+        master('Floating', '20111229', 4, ['EXDATE:20111230T100000']),
+        // 2011-12-30 21:00Z = 2011-12-31 11:00 ที่ Apia (UTC+14)
+        master('Z', '20111229', 4, ['EXDATE:20111230T210000Z']),
+      ].join('\r\n'),
+    );
+    const opts = { nowMs: now, defaultTz: tz };
+    for (const title of ['SameTz', 'Floating', 'Z']) {
+      expect(allDayDates(ics, opts, title)).toEqual(['2011-12-29', '2011-12-30', '2012-01-01']);
+    }
   });
 });
