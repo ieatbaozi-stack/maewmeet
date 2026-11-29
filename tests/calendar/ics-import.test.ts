@@ -1,6 +1,7 @@
 // เทสต์ pure ICS parser (ICS_IMPORT_CONTRACT §1 I1–I5 · ADR 0017) — เจ้าของ: platform
 import { describe, expect, it } from 'vitest';
 import {
+  addDays,
   buildAppointmentIcs,
   busyDedupeKey,
   ICS_IMPORT_MAX_BYTES,
@@ -1271,5 +1272,108 @@ describe('v1.2.1 I3 (ต่อ) — EXDATE / RECURRENCE-ID แบบ floating �
       ].join('\r\n'),
     );
     expect(startsOf(floating)).toEqual(['2026-11-24 09:00', '2026-11-26 09:00']);
+  });
+});
+
+describe('v1.2.1 security M1 — RECURRENCE-ID × eventTz มีงบรวมระดับไฟล์ และ parse ค่าที่ไม่ขึ้นกับ tz ครั้งเดียว', () => {
+  const ZONES = Intl.supportedValuesOf('timeZone');
+  // วันที่ที่ k ของปี 2020 (เลขคณิตบน PlainDate ผ่าน addDays ของ lib กลาง)
+  const day2020 = (k: number) => addDays('2020-01-01', k).replaceAll('-', '');
+  // ไฟล์ตามขั้นตอนทำซ้ำใน docs/reports/security-v1.2.1.md (🟡 M1): 1 UID × 200 RECURRENCE-ID + 300 master TZID ไม่ซ้ำกัน
+  const ridAttack = (rid: (ymd: string) => string, masters = 300) => {
+    const parts: string[] = [];
+    for (let k = 0; k < 200; k++) {
+      const ymd = day2020(k);
+      parts.push(
+        ['BEGIN:VEVENT', 'UID:X', rid(ymd), `DTSTART:${ymd}T100000Z`, 'DURATION:PT1H', 'STATUS:CANCELLED', 'END:VEVENT'].join(
+          '\r\n',
+        ),
+      );
+    }
+    for (let m = 0; m < masters; m++) {
+      parts.push(
+        [
+          'BEGIN:VEVENT',
+          'UID:X',
+          `DTSTART;TZID=${ZONES[m % ZONES.length]}:20200101T090000`,
+          'DURATION:PT1H',
+          'RRULE:FREQ=DAILY;UNTIL=20200301T000000Z',
+          'END:VEVENT',
+        ].join('\r\n'),
+      );
+    }
+    return wrap(parts.join('\r\n'));
+  };
+  const ATTACK_NOW = parseLocalDateTime('2026-11-29', '10:00', 'Asia/Bangkok');
+  const timed = (ics: string) => {
+    const t = performance.now();
+    const res = parseIcsToBusy(ics, { nowMs: ATTACK_NOW, defaultTz: 'Asia/Bangkok' });
+    return { res, elapsed: performance.now() - t };
+  };
+
+  it('RECURRENCE-ID floating 200 ค่า × master 300 tz → TOO_LARGE (fail-closed) และเร็ว', () => {
+    expect(ZONES.length).toBeGreaterThanOrEqual(300);
+    const ics = ridAttack((ymd) => `RECURRENCE-ID:${ymd}T020000`);
+    expect(ics.length).toBeLessThan(ICS_IMPORT_MAX_BYTES);
+    const { res, elapsed } = timed(ics);
+    expect(res).toEqual({ ok: false, error: 'TOO_LARGE', limit: 'events', max: ICS_IMPORT_MAX_EXPANDED_ITEMS });
+    // เพดาน 250 ms กัน flaky บน CI (วัดจริงในเครื่อง median < 10 ms · ดู Handoff security M1 v1.2.1)
+    expect(elapsed).toBeLessThan(250);
+  });
+
+  it('RECURRENCE-ID แบบ Z / TZID / VALUE=DATE (ไม่ขึ้นกับ eventTz) × master 300 tz → ok ไม่กินงบ และเร็ว', () => {
+    for (const rid of [
+      (ymd: string) => `RECURRENCE-ID:${ymd}T020000Z`,
+      (ymd: string) => `RECURRENCE-ID;TZID=Asia/Tokyo:${ymd}T020000`,
+      (ymd: string) => `RECURRENCE-ID;VALUE=DATE:${ymd}`,
+    ]) {
+      const { res, elapsed } = timed(ridAttack(rid));
+      expect(res.ok, rid('20200101')).toBe(true);
+      if (res.ok) {
+        expect(res.items).toHaveLength(0);
+        expect(res.skipped.past).toBe(300);
+        expect(res.skipped.cancelled).toBe(200);
+      }
+      expect(elapsed, rid('20200101')).toBeLessThan(250);
+    }
+  });
+
+  it('ไฟล์ใต้งบ (200 ค่า floating × 10 tz = 2,000 พอดี) ยัง ok · เกินไป 1 master → TOO_LARGE', () => {
+    const under = timed(ridAttack((ymd) => `RECURRENCE-ID:${ymd}T020000`, 10));
+    expect(under.res.ok).toBe(true);
+    expect(under.elapsed).toBeLessThan(250);
+    const over = timed(ridAttack((ymd) => `RECURRENCE-ID:${ymd}T020000`, 11));
+    expect(over.res).toEqual({ ok: false, error: 'TOO_LARGE', limit: 'events', max: ICS_IMPORT_MAX_EXPANDED_ITEMS });
+  });
+
+  it('RECURRENCE-ID floating ตัวเดียวตีความแยกตาม eventTz ของแต่ละ master ใน UID เดียวกัน (timed หลาย tz + all-day)', () => {
+    const master = (summary: string, dtstart: readonly string[]) =>
+      ['BEGIN:VEVENT', 'UID:multi@test', `SUMMARY:${summary}`, ...dtstart, 'RRULE:FREQ=DAILY;COUNT=5', 'END:VEVENT'].join('\r\n');
+    const ics = wrap(
+      [
+        master('NY', ['DTSTART;TZID=America/New_York:20261124T200000', 'DURATION:PT1H']),
+        [
+          'BEGIN:VEVENT',
+          'UID:multi@test',
+          'RECURRENCE-ID:20261126T200000',
+          'STATUS:CANCELLED',
+          'DTSTART:20261127T010000Z',
+          'DURATION:PT1H',
+          'END:VEVENT',
+        ].join('\r\n'),
+        master('TK', ['DTSTART;TZID=Asia/Tokyo:20261124T200000', 'DURATION:PT1H']),
+        master('AD', ['DTSTART;VALUE=DATE:20261124']),
+      ].join('\r\n'),
+    );
+    const r = parseIcsToBusy(ics, { nowMs: NOW_MS });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const of = (t: string) => r.items.filter((x) => x.title === t).map((x) => `${x.startDate} ${x.startTime ?? ''}`.trim());
+    // NY 11-26 20:00 EST (= BKK 11-27 08:00) ถูกตัด
+    expect(of('NY')).toEqual(['2026-11-25 08:00', '2026-11-26 08:00', '2026-11-28 08:00', '2026-11-29 08:00']);
+    // Tokyo 11-26 20:00 (= BKK 11-26 18:00) ถูกตัด
+    expect(of('TK')).toEqual(['2026-11-24 18:00', '2026-11-25 18:00', '2026-11-27 18:00', '2026-11-28 18:00']);
+    // all-day: floating ตีความใน defaultTz (Asia/Bangkok) → วัน 11-26 ถูกตัด
+    expect(of('AD')).toEqual(['2026-11-24', '2026-11-25', '2026-11-27', '2026-11-28']);
   });
 });
