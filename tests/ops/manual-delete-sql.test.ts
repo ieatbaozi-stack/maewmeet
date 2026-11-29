@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GOOD_PIN } from '../auth/harness';
 import { Client, get, join, makeGroup, mustCreate, person, post, put, setupHarness, type Harness, type Person } from '../appointments/util';
 
-const doc = readFileSync(path.join(process.cwd(), 'docs/OPERATIONS.md'), 'utf8');
+const doc = readFileSync(path.join(process.cwd(), 'docs/OPERATIONS.md'), 'utf8').replace(/\r\n/g, '\n'); // checkout แบบ CRLF บน Windows
 const i3 = doc.slice(doc.indexOf('### I3'), doc.indexOf('## ภาคผนวก: ตารางสรุปตัวแปร env'));
 const SQL = /```sql\n([\s\S]*?)```/.exec(i3)?.[1] ?? '';
 
