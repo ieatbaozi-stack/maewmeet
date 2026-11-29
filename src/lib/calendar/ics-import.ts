@@ -31,6 +31,9 @@ const MAX_RRULE_STEPS = 2_000;
 // งบรวมระดับไฟล์ข้ามทุก VEVENT (security M1): กัน 500×MONTHLY+COUNT จากปี 1900 บล็อก CPU แต่ไม่ขวางไฟล์จริงปกติ
 const MAX_TOTAL_RRULE_STEPS = 12_000;
 const MAX_TOTAL_EVALUATED_DATES = 25_000;
+// งบแยกสำหรับเดือนอดีตที่นับด้วยเลขคณิต/bitmask (ไม่สร้าง Temporal.PlainDate) ใน MONTHLY (security L4 · V1_2_1 I1)
+// ต้นทุนต่อเดือนคงที่ (≤ 35 BYDAY / 31 BYMONTHDAY) จึงตั้งสูงกว่างบ step ได้มากโดยชุดโจมตี M1 ยัง < 100 ms
+const MAX_TOTAL_RRULE_PAST_MONTHS = 100_000;
 const MAX_BYDAY_ITEMS = 35;
 const MAX_BYMONTHDAY_ITEMS = 31;
 const MAX_INTERVAL: Readonly<Record<'DAILY' | 'WEEKLY' | 'MONTHLY', number>> = {
@@ -38,6 +41,11 @@ const MAX_INTERVAL: Readonly<Record<'DAILY' | 'WEEKLY' | 'MONTHLY', number>> = {
   WEEKLY: 52,
   MONTHLY: 12,
 };
+
+/** อ่าน lookup table ด้วยคีย์จากไฟล์เฉพาะ own property — กันคีย์อย่าง toString/__proto__/constructor (security L3 · V1_2_1 I2) */
+function lookupOwn<T>(table: Readonly<Record<string, T>>, key: string): T | undefined {
+  return Object.hasOwn(table, key) ? table[key] : undefined;
+}
 
 /** คีย์เหตุผลที่ข้ามรายการในหน้า preview (I4 · V1_2_CONTRACT R3) */
 export type IcsSkipCounts = {
@@ -384,7 +392,7 @@ export function resolveIcsTimeZone(rawTzid: string): string | null {
     const stripped = cleaned.slice(1);
     if (isValidTimeZone(stripped as unknown)) return stripped;
   }
-  const win = WINDOWS_TO_IANA[cleaned] ?? WINDOWS_TO_IANA_LOWER.get(cleaned.toLowerCase());
+  const win = lookupOwn(WINDOWS_TO_IANA, cleaned) ?? WINDOWS_TO_IANA_LOWER.get(cleaned.toLowerCase());
   if (win && isValidTimeZone(win as unknown)) return win;
   return null;
 }
@@ -569,7 +577,6 @@ function parseRrule(
   raw: string,
   startKind: 'date' | 'datetime',
   eventTz: string,
-  defaultTz: string,
 ): ParsedRrule | null {
   const trimmed = raw.trim();
   if (!trimmed || trimmed.length > MAX_RRULE_LENGTH) return null;
@@ -597,7 +604,10 @@ function parseRrule(
   if (kv.INTERVAL !== undefined) {
     if (kv.INTERVAL.length > 4 || !isDigits(kv.INTERVAL)) return null;
     interval = Number(kv.INTERVAL);
-    if (!Number.isSafeInteger(interval) || interval < 1 || interval > MAX_INTERVAL[freq]) return null;
+    const maxInterval = lookupOwn(MAX_INTERVAL, freq);
+    if (maxInterval === undefined || !Number.isSafeInteger(interval) || interval < 1 || interval > maxInterval) {
+      return null;
+    }
   }
 
   // RFC 5545 §3.3.10 ห้ามมี COUNT และ UNTIL พร้อมกัน
@@ -613,13 +623,15 @@ function parseRrule(
   let untilDate: Temporal.PlainDate | undefined;
   let untilMs: EpochMs | undefined;
   if (kv.UNTIL !== undefined) {
-    const parsedUntil = parseDateTimeToken({ value: kv.UNTIL, params: Object.create(null) as Record<string, string> }, defaultTz);
+    // UNTIL ไม่มี Z และไม่ใช่ VALUE=DATE (floating) ตีความตาม eventTz ของ DTSTART ไม่ใช่ defaultTz (qa 🟢3 · V1_2_1 I3)
+    // UNTIL=…Z / VALUE=DATE ไม่ขึ้นกับ tz นี้ → ผลเดิม · all-day มี eventTz = defaultTz อยู่แล้ว
+    const parsedUntil = parseDateTimeToken({ value: kv.UNTIL, params: Object.create(null) as Record<string, string> }, eventTz);
     if (!parsedUntil) return null;
     if (startKind === 'date') {
       if (parsedUntil.kind === 'date') {
         untilDate = parsedUntil.plainDate;
       } else {
-        untilDate = Temporal.Instant.fromEpochMilliseconds(parsedUntil.epochMs).toZonedDateTimeISO(defaultTz).toPlainDate();
+        untilDate = Temporal.Instant.fromEpochMilliseconds(parsedUntil.epochMs).toZonedDateTimeISO(eventTz).toPlainDate();
       }
     } else if (parsedUntil.kind === 'datetime') {
       untilMs = parsedUntil.epochMs;
@@ -635,7 +647,7 @@ function parseRrule(
 
   let wkst = 1; // MO
   if (kv.WKST !== undefined) {
-    const w = WEEKDAY_TO_ISO[kv.WKST];
+    const w = lookupOwn(WEEKDAY_TO_ISO, kv.WKST);
     if (w === undefined) return null;
     wkst = w;
   }
@@ -654,7 +666,9 @@ function parseRrule(
       for (const tok of tokens) {
         const m = BYDAY_RE.exec(tok);
         if (!m || m[1] !== undefined) return null;
-        set.add(WEEKDAY_TO_ISO[m[2]!]!);
+        const dow = lookupOwn(WEEKDAY_TO_ISO, m[2]!);
+        if (dow === undefined) return null;
+        set.add(dow);
       }
       weeklyDays = [...set].sort((a, b) => a - b);
     } else {
@@ -664,7 +678,8 @@ function parseRrule(
         const m = BYDAY_RE.exec(tok);
         if (!m) return null;
         const ordinal = m[1] !== undefined ? Number(m[1]) : undefined;
-        const dow = WEEKDAY_TO_ISO[m[2]!]!;
+        const dow = lookupOwn(WEEKDAY_TO_ISO, m[2]!);
+        if (dow === undefined) return null;
         const key = `${ordinal ?? ''}:${dow}`;
         if (seen.has(key)) continue;
         seen.add(key);
@@ -715,16 +730,27 @@ function createExclusionSet(): ExclusionSet {
   return { dates: new Set(), epochs: new Set(), dateFromDateTime: new Set() };
 }
 
-function addExclusion(set: ExclusionSet, parsed: ParsedDateValue): void {
+/**
+ * projectTz = tz ที่ใช้เทียบวันของ instance (all-day = defaultTz) · datetime ฉาย instant ผ่าน tz นี้ก่อนตัดวัน
+ * ไม่ใช้ wall date ของ TZID/UTC ในไฟล์ตรงๆ (qa 🟢4 · V1_2_1 I3)
+ */
+function addExclusion(set: ExclusionSet, parsed: ParsedDateValue, projectTz: string): void {
   if (parsed.kind === 'date') {
     set.dates.add(parsed.date);
   } else {
     set.epochs.add(parsed.epochMs);
-    set.dateFromDateTime.add(parsed.plainDateTime.toPlainDate().toString());
+    set.dateFromDateTime.add(
+      Temporal.Instant.fromEpochMilliseconds(parsed.epochMs).toZonedDateTimeISO(projectTz).toPlainDate().toString(),
+    );
   }
 }
 
-function parseExdates(entries: readonly PropEntry[] | undefined, defaultTz: string, target: ExclusionSet): boolean {
+function parseExdates(
+  entries: readonly PropEntry[] | undefined,
+  defaultTz: string,
+  projectTz: string,
+  target: ExclusionSet,
+): boolean {
   if (!entries || entries.length === 0) return true;
   let total = 0;
   for (const entry of entries) {
@@ -735,7 +761,7 @@ function parseExdates(entries: readonly PropEntry[] | undefined, defaultTz: stri
       total++;
       if (total > MAX_EXDATES_PER_EVENT) return false;
       const parsed = parseDateTimeToken({ value: tok, params: entry.params }, defaultTz);
-      if (parsed) addExclusion(target, parsed);
+      if (parsed) addExclusion(target, parsed, projectTz);
     }
   }
   return true;
@@ -810,29 +836,13 @@ function consumeRruleStep(ctx: ParseCtx): boolean {
   return ++ctx.rruleStepsUsed <= MAX_TOTAL_RRULE_STEPS;
 }
 
+function consumeRrulePastMonth(ctx: ParseCtx): boolean {
+  return ++ctx.rrulePastMonthsUsed <= MAX_TOTAL_RRULE_PAST_MONTHS;
+}
+
 function consumeEvaluatedDates(ctx: ParseCtx, count: number): boolean {
   ctx.rruleEvaluatedDates += count;
   return ctx.rruleEvaluatedDates <= MAX_TOTAL_EVALUATED_DATES;
-}
-
-function advanceMonthsWithDow(
-  year: number,
-  month: number,
-  firstDow: number,
-  interval: number,
-): { year: number; month: number; firstDow: number } {
-  let deltaDays = 0;
-  let y = year;
-  let m = month;
-  for (let i = 0; i < interval; i++) {
-    deltaDays += gregorianDaysInMonth(y, m);
-    m++;
-    if (m > 12) {
-      m = 1;
-      y++;
-    }
-  }
-  return { year: y, month: m, firstDow: ((firstDow - 1 + deltaDays) % 7) + 1 };
 }
 
 function expandDailyDates(
@@ -936,6 +946,29 @@ function expandMonthlyDates(
   let firstDow = Temporal.PlainDate.from({ year, month, day: 1 }).dayOfWeek;
   const fastSkipCutoff =
     Temporal.PlainDate.compare(earliestStartDate, hardEndDate) <= 0 ? earliestStartDate : hardEndDate;
+  // อ่าน field ของ Temporal ครั้งเดียวนอกลูป (getter ของ polyfill มีต้นทุน · ลูปเดือนอดีตต้องถูก)
+  const cutoffYear = fastSkipCutoff.year;
+  const cutoffMonth = fastSkipCutoff.month;
+  const hardEndYear = hardEndDate.year;
+  const hardEndMonth = hardEndDate.month;
+  const dtstartYear = dtstartDate.year;
+  const dtstartMonth = dtstartDate.month;
+  const dtstartDay = dtstartDate.day;
+
+  // mask ของ MONTHLY ขึ้นกับ (จำนวนวันในเดือน 28..31, dayOfWeek วันที่ 1) เท่านั้น → แคช 4×7 ช่องต่อ VEVENT
+  // ทำให้เดือนอดีตแบบเลขคณิตเป็น O(1) ต่อเดือน (security L4 · V1_2_1 I1) · -1 = ยังไม่คำนวณ
+  const maskCache = new Int32Array(28).fill(-1);
+  const popCache = new Int8Array(28);
+  const ensureMaskSlot = (dim: number, dow: number): number => {
+    const slot = (dim - 28) * 7 + (dow - 1);
+    let mask = maskCache[slot]!;
+    if (mask === -1) {
+      mask = monthlyDayMask(dim, dow, dtstartDay, rule);
+      maskCache[slot] = mask;
+      popCache[slot] = popcount31(mask);
+    }
+    return slot;
+  };
 
   const out: Temporal.PlainDate[] = [];
   let steps = 0;
@@ -943,25 +976,28 @@ function expandMonthlyDates(
 
   for (let m = startM; ; m++) {
     if (++steps > MAX_RRULE_STEPS) return { ok: false, reason: 'UNSUPPORTED' };
-    if (!consumeRruleStep(ctx)) return { ok: false, reason: 'TOO_LARGE' };
+    const isStrictlyBeforeCutoff = year < cutoffYear || (year === cutoffYear && month < cutoffMonth);
+    // เดือนก่อน cutoff ไม่สร้าง Temporal.PlainDate (นับด้วย bitmask/เลขคณิต) → กินงบเดือนอดีตแยก (security L4 · V1_2_1 I1)
+    // เดือนที่สร้างวันจริงกินงบ step รวม + งบวันประเมินเหมือนเดิม
+    const withinBudget = isStrictlyBeforeCutoff ? consumeRrulePastMonth(ctx) : consumeRruleStep(ctx);
+    if (!withinBudget) return { ok: false, reason: 'TOO_LARGE' };
     if (year > MAX_YEAR + 1) break;
-    if (year > hardEndDate.year || (year === hardEndDate.year && month > hardEndDate.month)) break;
-
-    const isStrictlyBeforeCutoff =
-      year < fastSkipCutoff.year || (year === fastSkipCutoff.year && month < fastSkipCutoff.month);
+    if (year > hardEndYear || (year === hardEndYear && month > hardEndMonth)) break;
 
     if (!isStrictlyBeforeCutoff || rule.count !== undefined) {
       const dim = gregorianDaysInMonth(year, month);
-      const minDay = year === dtstartDate.year && month === dtstartDate.month ? dtstartDate.day : 1;
-      let mask = monthlyDayMask(dim, firstDow, dtstartDate.day, rule);
-      if (minDay > 1) mask &= ~((1 << (minDay - 1)) - 1);
+      const minDay = year === dtstartYear && month === dtstartMonth ? dtstartDay : 1;
+      const slot = ensureMaskSlot(dim, firstDow);
+      let mask = maskCache[slot]!;
+      let countInMonth = popCache[slot]!;
+      if (minDay > 1) {
+        mask &= ~((1 << (minDay - 1)) - 1);
+        countInMonth = popcount31(mask);
+      }
 
       if (isStrictlyBeforeCutoff) {
-        const countInMonth = popcount31(mask);
         if (countInMonth > 0) {
-          const needed = Math.min(countInMonth, rule.count! - emitted);
-          if (!consumeEvaluatedDates(ctx, needed)) return { ok: false, reason: 'TOO_LARGE' };
-          emitted += needed;
+          emitted += Math.min(countInMonth, rule.count! - emitted);
           if (emitted >= rule.count!) return { ok: true, dates: out };
         }
       } else if (mask !== 0) {
@@ -984,7 +1020,16 @@ function expandMonthlyDates(
       }
     }
 
-    ({ year, month, firstDow } = advanceMonthsWithDow(year, month, firstDow, rule.interval));
+    // เลื่อนไป INTERVAL เดือนถัดไปด้วยเลขคณิต (ไม่จัดสรร object ต่อเดือน)
+    let deltaDays = 0;
+    for (let i = 0; i < rule.interval; i++) {
+      deltaDays += gregorianDaysInMonth(year, month);
+      if (++month > 12) {
+        month = 1;
+        year++;
+      }
+    }
+    firstDow = ((firstDow - 1 + deltaDays) % 7) + 1;
   }
   return { ok: true, dates: out };
 }
@@ -1034,6 +1079,7 @@ type ParseCtx = {
   readonly maxItems: number;
   rruleStepsUsed: number;
   rruleEvaluatedDates: number;
+  rrulePastMonthsUsed: number;
 };
 
 type SingleOutcome =
@@ -1210,11 +1256,11 @@ function processRawEvent(
 
   // ── กรณีมี RRULE (V1_2_CONTRACT §1 R1–R4) ──
   const eventTz = start.kind === 'datetime' ? start.eventTz : ctx.defaultTz;
-  const rule = parseRrule(ev.rrule!.value, start.kind, eventTz, ctx.defaultTz);
+  const rule = parseRrule(ev.rrule!.value, start.kind, eventTz);
   if (!rule) return { status: 'skip', reason: 'rrule' };
 
   const exclusions = createExclusionSet();
-  if (!parseExdates(ev.exdates, ctx.defaultTz, exclusions)) {
+  if (!parseExdates(ev.exdates, ctx.defaultTz, eventTz, exclusions)) {
     return { status: 'skip', reason: 'rrule' };
   }
   const uidOverrides = ev.uid ? overridesByUid.get(ev.uid) : undefined;
@@ -1346,6 +1392,7 @@ export function parseIcsToBusy(raw: string, options: ParseIcsOptions): ParseIcsR
     maxItems,
     rruleStepsUsed: 0,
     rruleEvaluatedDates: 0,
+    rrulePastMonthsUsed: 0,
   };
 
   // เฟส 1: สแกนโครงสร้าง VCALENDAR / VEVENT แบบ single-pass (บังคับ END:VCALENDAR ปิดครบ · V1_2_CONTRACT H1)
@@ -1470,7 +1517,8 @@ export function parseIcsToBusy(raw: string, options: ParseIcsOptions): ParseIcsR
       set = createExclusionSet();
       overridesByUid.set(ev.uid, set);
     }
-    addExclusion(set, parsedRec);
+    // RECURRENCE-ID แบบ datetime ใช้ตัดวันเฉพาะ master all-day ซึ่งเทียบวันใน defaultTz (= eventTz ของ all-day)
+    addExclusion(set, parsedRec, defaultTz);
     overrideCounts.set(ev.uid, count + 1);
   }
 
