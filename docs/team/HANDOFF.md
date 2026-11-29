@@ -29,12 +29,12 @@
 | #56 | `chore/antigravity-agent-wrappers`: Antigravity thin wrappers (`.agents/`) + Gemini 4 model routing | MERGED (`4dea5fb`, 2026-11-26 00:42 เวลาไทย) · ไม่แตะ `.claude/` |
 | #57 | `docs/sync-v1.2.0`: ซิงก์เอกสารหลัง v1.2.0 | MERGED (`bd290ca`) |
 | #58 | `fix/e2e-month-boundary`: แก้ e2e `pickFormDate` ข้ามเดือน (ชนปุ่ม `cal-next`) | MERGED (`789616f`) · CI main เขียวที่ `789616f` (รายงานจาก main) |
-| — | `fix/v1.2.1-cleanup`: เก็บงานค้างหลัง v1.2.0 ([V1_2_1_CONTRACT.md](../contracts/V1_2_1_CONTRACT.md)) | **PR กำลังจะเปิด** · รอผล qa + security (ยังไม่มีผล) |
+| — | `fix/v1.2.1-cleanup`: เก็บงานค้างหลัง v1.2.0 ([V1_2_1_CONTRACT.md](../contracts/V1_2_1_CONTRACT.md)) | **PR กำลังจะเปิด** · qa ผ่านแบบมีข้อสังเกต · security รอบ 1 FAIL (🟡 M1) → แก้ `b752fc3` → รอบ 2 กำลังตรวจ (ยังไม่มีผล) |
 
 - **release commit `0c96d98` `chore(release): v1.2.0`** (2026-11-25 21:31 +0700) → tag `v1.2.0` ชี้ที่ `0c96d98` (ไม่มี PR แยก)
 - **งานค้างหลักยึด `docs/team/PROGRESS.md` ส่วน "เหลือ"** (ถ้าขัดกันให้ยึด PROGRESS)
 - **ล้าง branch เก่าแล้ว (2026-11-25):** ลบ local 53 + remote 53 branch ที่ merge เข้า `main` แล้ว
-- **ลบ branch ที่ merge แล้วเพิ่ม (2026-11-29):** `docs/sync-v1.2.0`, `fix/e2e-month-boundary`, `chore/antigravity-agent-wrappers`, `feat/v1.2-ics-rrule` (local+origin) และ `docs/public-scan` (local · รายงานนำเข้า PR #57 แล้ว `a4e5d47`) · origin เหลือแค่ `main`
+- **ลบ branch ที่ merge แล้วเพิ่ม (2026-11-29):** `docs/sync-v1.2.0`, `fix/e2e-month-boundary`, `chore/antigravity-agent-wrappers`, `feat/v1.2-ics-rrule` (local+origin) และ `docs/public-scan` (local · รายงาน `security-public-scan.md` อยู่บน main อยู่แล้ว ไม่มีอะไรเข้า PR นี้) · origin เหลือแค่ `main`
 
 ## 3. สถานะรายการ R18 / หลัง 1.0 (ตรวจกับ git)
 | ข้อ | งาน | สถานะ |
@@ -46,7 +46,7 @@
 | 5 | PR #42–#58 + tag `v1.0.0`, `v1.0.1`, `v1.1.0`, `v1.1.1`, `v1.2.0` | เสร็จครบตาม git ✔ |
 | 6 | นำเข้าไฟล์ .ics (v1.1.0 + patch v1.1.1 · ไม่มี migration) | ออกรุ่นแล้ว (PR #49 `v1.1.0` · PR #52 `v1.1.1`) ✔ · boss ยืนยัน `/api/health` + `.ics` จริงบน prod ที่ v1.1.0 แล้ว ✔ |
 | 7 | `.ics` RRULE/EXDATE/RECURRENCE-ID + `END:VCALENDAR` (v1.2.0 · ไม่มี migration) | ออกรุ่นแล้ว (PR #54 + #55 · release `0c96d98` · tag `v1.2.0`) ✔ · qa `qa-v1.2.md` · security `security-v1.2.md` (รอบ 2 PASS) ✔ · **prod ยืนยันแล้ว** (boss 2026-11-29) ✔ |
-| 8 | รอบ v1.2.1 เก็บงานค้าง (ICS เพดาน/tz · เทสต์ W1–W3 · เอกสาร) | **กำลังทำ** (branch `fix/v1.2.1-cleanup`) · รอผล qa + security · ยังไม่ merge · ยังไม่ release |
+| 8 | รอบ v1.2.1 เก็บงานค้าง (ICS เพดาน/tz · เทสต์ W1–W3 · เอกสาร) | **กำลังทำ** (branch `fix/v1.2.1-cleanup`) · qa ผ่านแบบมีข้อสังเกต · security รอบ 2 กำลังตรวจ (ยังไม่มีผล) · ยังไม่ merge · ยังไม่ release |
 
 ## 4. งานต้องให้ boss ทำเอง
 - ติดตั้ง **Node 24** และ **Python** บนเครื่อง (เทสต์ `tests/ops/health.test.ts` และ `tests/calendar/free-time.test.ts` ต้องใช้)
@@ -54,7 +54,7 @@
 - รัน `npx tsx scripts/release.ts 1.2.1` แล้ว `git push origin main` และ `git push origin v1.2.1` (ครบทั้งสองคำสั่ง)
 
 ## 5. รอบปัจจุบัน
-- **รอบ v1.2.1 เปิดแล้ว** — contract [V1_2_1_CONTRACT.md](../contracts/V1_2_1_CONTRACT.md) (boss เห็นชอบ 2026-11-29) · branch `fix/v1.2.1-cleanup` · ผู้ตรวจอิสระ qa + security **กำลังตรวจ (รอผล — ยังไม่มีผล)** · ยังไม่ merge · ยังไม่ออกรุ่น
+- **รอบ v1.2.1 เปิดแล้ว** — contract [V1_2_1_CONTRACT.md](../contracts/V1_2_1_CONTRACT.md) (boss เห็นชอบ 2026-11-29) · branch `fix/v1.2.1-cleanup` · ผู้ตรวจอิสระ: qa `qa-v1.2.1.md` ผ่านแบบมีข้อสังเกต · security รอบ 1 FAIL (🟡 M1) → แก้ `b752fc3` → **รอบ 2 กำลังตรวจ (ยังไม่มีผล — ยังไม่ผ่าน)** · ยังไม่ merge · ยังไม่ออกรุ่น
 - งานถัดไปนอกรอบนี้เกิดจากบั๊ก/security หรือที่ boss เห็นชอบแล้วเท่านั้น
 - **บทเรียนที่ยึดใช้:** PR จาก Antigravity ต้องตรวจว่าไม่ค้าง Draft ก่อนให้ boss merge · บน Windows รอ CI บน `main` เขียวแล้วค่อยออกรุ่น (ไม่ใช้ `--skip-gates` ถ้าไม่จำเป็น) · หลังรัน `scripts/release.ts` ต้อง `git push origin main` และ `git push origin vX.Y.Z` ครบทั้งสองคำสั่ง · ไม่เปิด PR เอกสารตามหลัง release และไม่เปิด PR จด `/api/health`
 

@@ -1,6 +1,6 @@
 # NEXT_PHASE — เอกสารส่งต่อให้ Claude Code (อัปเดต 2026-11-29)
 
-> **สถานะปัจจุบัน (2026-11-29):** **v1.2.0 ออกแล้ว (release `0c96d98` · tag `v1.2.0`) และ boss ยืนยันบน prod แล้ว (`/api/health = 1.2.0`, 2026-11-29)** · รอบ **v1.2.1** เก็บงานค้าง (contract [V1_2_1_CONTRACT.md](contracts/V1_2_1_CONTRACT.md) · branch `fix/v1.2.1-cleanup`) รอผล qa + security และ boss merge · รายการเปิดดู [docs/team/PROGRESS.md](team/PROGRESS.md) หัวข้อ **เหลือ**
+> **สถานะปัจจุบัน (2026-11-29):** **v1.2.0 ออกแล้ว (release `0c96d98` · tag `v1.2.0`) และ boss ยืนยันบน prod แล้ว (`/api/health = 1.2.0`, 2026-11-29)** · รอบ **v1.2.1** เก็บงานค้าง (contract [V1_2_1_CONTRACT.md](contracts/V1_2_1_CONTRACT.md) · branch `fix/v1.2.1-cleanup`) qa ผ่านแบบมีข้อสังเกต · security รอบ 2 กำลังตรวจ (ยังไม่มีผล) และ boss merge · รายการเปิดดู [docs/team/PROGRESS.md](team/PROGRESS.md) หัวข้อ **เหลือ**
 >
 > **หมายเหตุ (2026-11-25 · ออกรุ่นแล้ว v1.2.0):** [V1_2_CONTRACT.md](contracts/V1_2_CONTRACT.md) (ระดับ B · ไม่มี migration) — ขยายนำเข้า `.ics` รองรับ `RRULE` (`DAILY`/`WEEKLY`/`MONTHLY`) + `EXDATE` + `RECURRENCE-ID`, บังคับ `END:VCALENDAR`, ตรวจ actor+ด่านบัญชีก่อนอ่าน body > 64 KB ใน `route.ts`, ขยาย `scripts/release.ts` ครบ 5 ไฟล์เอกสาร และยกเลิก PR เอกสารตามหลัง release / PR จด `/api/health` · ล้าง branch เก่าที่ merge แล้ว (53 local + 53 remote)
 >

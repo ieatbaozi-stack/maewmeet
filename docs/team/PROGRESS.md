@@ -12,8 +12,8 @@
 - **release commit** `0c96d98` `chore(release): v1.2.0` (2026-11-25 21:31 +0700) · tag `v1.2.0` → `0c96d98`
 - **PR #56** `chore/antigravity-agent-wrappers` merge `4dea5fb` (2026-11-26 00:42 เวลาไทย) — เพิ่ม `.agents/` (thin wrappers ของ Antigravity + `MODEL_ROUTING.md`) ไม่แตะ `.claude/`
 - **PR #57** `docs/sync-v1.2.0` MERGED (`bd290ca`) · **PR #58** `fix/e2e-month-boundary` (แก้ e2e `pickFormDate` ข้ามเดือน ชนปุ่ม `cal-next`) MERGED (`789616f`) · CI main เขียวที่ `789616f` (รายงานจาก main 2026-11-29)
-- **ลบ branch ที่ merge แล้ว (2026-11-29):** `docs/sync-v1.2.0`, `fix/e2e-month-boundary`, `chore/antigravity-agent-wrappers`, `feat/v1.2-ics-rrule` (local+origin) และ `docs/public-scan` (local · รายงานนำเข้า PR นี้แล้ว `a4e5d47`) · origin เหลือแค่ `main` (ตรวจ `git branch -a` แล้ว)
-- **รอบปัจจุบัน v1.2.1** — contract [V1_2_1_CONTRACT.md](../contracts/V1_2_1_CONTRACT.md) (boss เห็นชอบ 2026-11-29) · branch `fix/v1.2.1-cleanup` จาก `main` `789616f` · PR กำลังจะเปิด · commit ดูจาก git log · **ผู้ตรวจ qa + security: รอผล (ยังไม่มีผล)**
+- **ลบ branch ที่ merge แล้ว (2026-11-29):** `docs/sync-v1.2.0`, `fix/e2e-month-boundary`, `chore/antigravity-agent-wrappers`, `feat/v1.2-ics-rrule` (local+origin) และ `docs/public-scan` (local) · รายงาน `docs/reports/security-public-scan.md` อยู่บน main อยู่แล้ว ไม่มีอะไรเข้า PR นี้ · origin เหลือแค่ `main` (ตรวจ `git branch -a` แล้ว)
+- **รอบปัจจุบัน v1.2.1** — contract [V1_2_1_CONTRACT.md](../contracts/V1_2_1_CONTRACT.md) (boss เห็นชอบ 2026-11-29) · branch `fix/v1.2.1-cleanup` จาก `main` `789616f` · PR กำลังจะเปิด · commit ดูจาก git log · **ผู้ตรวจอิสระ:** qa `docs/reports/qa-v1.2.1.md` = ผ่านแบบมีข้อสังเกต · security `docs/reports/security-v1.2.1.md` รอบ 1 = **FAIL** (🟡 M1: RECURRENCE-ID × หลาย timezone ไม่มีงบรวม) → platform แก้ `b752fc3` (งบ `MAX_TOTAL_OVERRIDE_RESOLUTIONS = 2_000`) → security กำลังตรวจซ้ำรอบ 2 (**ยังไม่มีผล — ยังไม่ผ่าน**)
 - **ผลตรวจอิสระ v1.2:** qa `docs/reports/qa-v1.2.md` (ไม่มี 🔴/🟡) · security `docs/reports/security-v1.2.md` (รอบ 2 PASS หลังปิด M1)
 - **รุ่นก่อนหน้า:** v1.1.1 (2026-11-25 · PR #52 `6a18e09` · tag `7f4c853`) · v1.1.0 (2026-11-24 · tag `87f7db0`) · รายละเอียดคำต่อคำของ v1.1.1 ย้ายไป [PROGRESS_ARCHIVE.md](PROGRESS_ARCHIVE.md) หัวข้อ "สถานะก่อนหน้า — 2026-11-25"
 - **เลขรุ่นในเอกสาร:** `package.json` = `1.2.0` · CHANGELOG `[1.2.0] - 2026-11-25` · quickstart ท้ายหน้า `app v1.2.0` · PRD หมายเหตุ v1.2.0 · README สถานะ v1.2.0 · บรรทัดนี้ตรงกับ `package.json`
@@ -22,7 +22,7 @@
 
 ### 1. ระดับเครื่อง boss (ไม่บล็อกรุ่น)
 - **เครื่อง boss:** ติดตั้ง Node 24 (เครื่องเป็น v26 ทำให้ `tests/ops/health.test.ts` ล้ม) · ติดตั้ง Python (ใช้กับ `tests/calendar/free-time.test.ts` oracle.py) — เมื่อติดตั้งแล้ว `npm test` บน Windows ควรเขียว และออกรุ่นได้โดยไม่ต้องใช้ `--skip-gates`
-- **ผลล่าสุดของ agent test (Windows, Node 26):** `npm test` ล้ม 4 จาก 6,752 เทสต์ — `health`, `free-time` oracle และ 2 เคส ics ที่ platform แก้แล้วใน `6ba7c07` (ยังไม่มีผลรันซ้ำหลัง `6ba7c07` ในเอกสารนี้ — ยืนยันจาก qa-v1.2.1 / CI)
+- **ผลล่าสุดของ agent test (Windows, Node 26, qa รัน 2 รอบ ผลเท่ากัน):** `npm test` ล้ม 2 จาก 6,752 เทสต์ (ผ่าน 6,731 · skip 19) — `tests/ops/health.test.ts` (Node 26 ≠ ^v24) และ `tests/calendar/free-time.test.ts` (ไม่มี Python สำหรับ oracle.py) · ไม่มี timeout สุ่ม · ยืนยันจาก `docs/reports/qa-v1.2.1.md` (ผลบน CI ยังต้องดูจาก CI)
 
 ### 2. เฝ้าดู (watch)
 - **picomatch GHSA-fc5q-39xc-vjpf** — ยังไม่มีรุ่นแก้ (ตรวจซ้ำ 2026-11-20) คงยอมรับความเสี่ยงตาม OPERATIONS (dev/test/lint เท่านั้น) · ตรวจใหม่เมื่อมี Dependabot alert หรือรุ่นแก้
