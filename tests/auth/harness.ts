@@ -91,7 +91,7 @@ export class Client {
     method: 'GET' | 'POST',
     urlPath: string,
     body?: unknown,
-    opts: { headers?: Record<string, string>; params?: Record<string, string>; noCookie?: boolean } = {},
+    opts: { headers?: Record<string, string>; params?: Record<string, string>; noCookie?: boolean; rawBody?: string } = {},
   ): Promise<Res<T>> {
     const pathOnly = urlPath.split('?')[0]!;
     // หา manifest entry: เทียบ path รูป :param
@@ -104,7 +104,7 @@ export class Client {
     const req = new Request(`${ORIGIN}${urlPath}`, {
       method,
       headers,
-      ...(method !== 'GET' ? { body: body === undefined ? undefined : JSON.stringify(body) } : {}),
+      ...(method !== 'GET' ? { body: opts.rawBody !== undefined ? opts.rawBody : body === undefined ? undefined : JSON.stringify(body) } : {}),
     });
     const params = opts.params ?? paramsOf(entry.path, pathOnly);
     const res = await h(req, { params: Promise.resolve(params) });
