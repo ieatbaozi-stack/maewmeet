@@ -1,5 +1,6 @@
 // scripts/pepper-fingerprint.ts — ADR 0002 §7.2/§7.4 · R1-8 (ไม่พิมพ์ pepper) · รันสคริปต์จริงผ่าน tsx เป็น subprocess
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { createHmac, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -9,10 +10,11 @@ import { fingerprintOfInput } from '../../scripts/pepper-fingerprint';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const SCRIPT = path.join(ROOT, 'scripts/pepper-fingerprint.ts');
-const TSX = path.join(ROOT, 'node_modules/.bin/tsx');
+// node + entry ของ tsx (ข้ามแพลตฟอร์ม — .bin/tsx รันตรงบน Windows ไม่ได้ → ENOENT)
+const TSX_CLI = createRequire(import.meta.url).resolve('tsx/cli');
 
 function run(input: string | null, args: string[] = []) {
-  const r = spawnSync(TSX, [SCRIPT, ...args], { cwd: ROOT, input: input ?? undefined, encoding: 'utf8', timeout: 60_000 });
+  const r = spawnSync(process.execPath, [TSX_CLI, SCRIPT, ...args], { cwd: ROOT, input: input ?? undefined, encoding: 'utf8', timeout: 60_000 });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 

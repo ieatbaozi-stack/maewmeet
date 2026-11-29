@@ -399,4 +399,24 @@ describe('v1.2.0 — RRULE/EXDATE/RECURRENCE-ID ครบ flow, END:VCALENDAR, �
     expect(rPinBig.status).toBe(403);
     expect(rPinBig.code).toBe('PIN_CHANGE_REQUIRED');
   });
+
+  it('H2 (qa-v1.2 🟢2): raw body ที่ไม่ใช่ JSON ขนาด > 64 KB → ถูกปฏิเสธที่ด่านบัญชีโดยไม่ parse body', async () => {
+    const raw = '{broken-json' + 'X'.repeat(70 * 1024); // JSON.parse จะ throw ถ้าถูกอ่าน → 400 ถ้าด่านบัญชีไม่ทำงานก่อน
+    const path = '/api/me/busy/import/preview';
+
+    const anon = await post(new Client(), path, undefined, { rawBody: raw });
+    expect(anon.status).toBe(401);
+    expect(anon.code).toBe('AUTH_REQUIRED');
+
+    await h.rows("UPDATE user SET status = 'suspended' WHERE id = ?", [b.id]);
+    const sus = await post(b.c, path, undefined, { rawBody: raw });
+    expect(sus.status).toBe(401);
+    expect(sus.code).toBe('ACCOUNT_SUSPENDED');
+
+    const c = await person(h, 'charlie3');
+    await h.rows('UPDATE user SET must_change_pin = 1 WHERE id = ?', [c.id]);
+    const pin = await post(c.c, path, undefined, { rawBody: raw });
+    expect(pin.status).toBe(403);
+    expect(pin.code).toBe('PIN_CHANGE_REQUIRED');
+  });
 });

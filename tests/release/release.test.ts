@@ -1,5 +1,6 @@
 // เทสต์ของ scripts/release.ts — Release engineer (#15) · R0-17
 import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { removeTempDir } from "../helpers/fs";
 import { tmpdir } from "node:os";
@@ -28,7 +29,8 @@ import {
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const SCRIPT = join(ROOT, "scripts/release.ts");
-const TSX = join(ROOT, "node_modules/.bin/tsx");
+// เรียก tsx ผ่าน node + entry ของ tsx (ข้ามแพลตฟอร์ม: .bin/tsx เป็น shim ที่รันตรงบน Windows ไม่ได้ → ENOENT)
+const TSX_CLI = createRequire(import.meta.url).resolve("tsx/cli");
 
 const sv = (s: string) => {
   const v = parseSemver(s);
@@ -399,7 +401,7 @@ describe("runRelease บน git repo ชั่วคราว", () => {
   it("CLI จริงผ่าน tsx: --dry-run ไม่แก้ไฟล์", () => {
     const dir = makeRepo();
     const before = snapshot(dir);
-    const out = execFileSync(TSX, [SCRIPT, "0.1.0", "--dry-run"], {
+    const out = execFileSync(process.execPath, [TSX_CLI, SCRIPT, "0.1.0", "--dry-run"], {
       cwd: dir,
       encoding: "utf8",
     });
@@ -411,7 +413,7 @@ describe("runRelease บน git repo ชั่วคราว", () => {
     let status = 0;
     let stderr = "";
     try {
-      execFileSync(TSX, [SCRIPT], { encoding: "utf8", stdio: "pipe" });
+      execFileSync(process.execPath, [TSX_CLI, SCRIPT], { encoding: "utf8", stdio: "pipe" });
     } catch (e) {
       const err = e as { status: number; stderr: string };
       status = err.status;

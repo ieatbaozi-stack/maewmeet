@@ -4,7 +4,8 @@
  *   npx tsx scripts/release.ts <version> [--dry-run] [--skip-gates]
  *
  * ขั้นตอน: ตรวจเงื่อนไข → (ไม่ใช่ dry-run) เกต lint/typecheck/test/build → ย้าย [Unreleased] ใน CHANGELOG
- * → bump package.json (+ package-lock.json) → เปลี่ยนเลข vX.Y.Z ในบรรทัดสถานะของ quickstart/PRD/PROGRESS
+ * → bump package.json (+ package-lock.json) → เปลี่ยนเลข vX.Y.Z ในบรรทัดสถานะของเอกสาร 5 ไฟล์ตาม DOC_VERSION_TARGETS:
+ * docs/guides/quickstart-th.html · docs/prd/PRD.md · docs/team/PROGRESS.md · README.md · docs/team/HANDOFF.md
  * (ที่ tests/ops/docs-sync.test.ts อ่าน) → commit "chore(release): vX.Y.Z" → git tag -a vX.Y.Z
  * ไม่ push — พิมพ์คำสั่ง push ให้ boss
  *

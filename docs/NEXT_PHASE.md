@@ -1,6 +1,8 @@
-# NEXT_PHASE — เอกสารส่งต่อให้ Claude Code (อัปเดต 2026-11-25)
+# NEXT_PHASE — เอกสารส่งต่อให้ Claude Code (อัปเดต 2026-11-29)
 
-> **หมายเหตุ (2026-11-25 · กำลังเปิด PR `feat/v1.2-ics-rrule` · เสนอ v1.2.0):** [V1_2_CONTRACT.md](contracts/V1_2_CONTRACT.md) (ระดับ B · ไม่มี migration) — ขยายนำเข้า `.ics` รองรับ `RRULE` (`DAILY`/`WEEKLY`/`MONTHLY`) + `EXDATE` + `RECURRENCE-ID`, บังคับ `END:VCALENDAR`, ตรวจ actor+ด่านบัญชีก่อนอ่าน body > 64 KB ใน `route.ts`, ขยาย `scripts/release.ts` ครบ 5 ไฟล์เอกสาร และยกเลิก PR เอกสารตามหลัง release / PR จด `/api/health` · ล้าง branch เก่าที่ merge แล้ว (53 local + 53 remote)
+> **สถานะปัจจุบัน (2026-11-29):** **v1.2.0 ออกแล้ว (release `0c96d98` · tag `v1.2.0`) และ boss ยืนยันบน prod แล้ว (`/api/health = 1.2.0`, 2026-11-29)** · รอบ **v1.2.1** เก็บงานค้าง (contract [V1_2_1_CONTRACT.md](contracts/V1_2_1_CONTRACT.md) · branch `fix/v1.2.1-cleanup`) qa ผ่านแบบมีข้อสังเกต · security รอบ 2 กำลังตรวจ (ยังไม่มีผล) และ boss merge · รายการเปิดดู [docs/team/PROGRESS.md](team/PROGRESS.md) หัวข้อ **เหลือ**
+>
+> **หมายเหตุ (2026-11-25 · ออกรุ่นแล้ว v1.2.0):** [V1_2_CONTRACT.md](contracts/V1_2_CONTRACT.md) (ระดับ B · ไม่มี migration) — ขยายนำเข้า `.ics` รองรับ `RRULE` (`DAILY`/`WEEKLY`/`MONTHLY`) + `EXDATE` + `RECURRENCE-ID`, บังคับ `END:VCALENDAR`, ตรวจ actor+ด่านบัญชีก่อนอ่าน body > 64 KB ใน `route.ts`, ขยาย `scripts/release.ts` ครบ 5 ไฟล์เอกสาร และยกเลิก PR เอกสารตามหลัง release / PR จด `/api/health` · ล้าง branch เก่าที่ merge แล้ว (53 local + 53 remote)
 >
 > **หมายเหตุ (2026-11-25): ออกรุ่น patch v1.1.1 แล้ว** (PR #52 `fix/post-v1.1-polish` merge `6a18e09` · tag `v1.1.1` → `7f4c853` · ไม่มี migration · ปิดปุ่มเลือกเร็ว `IcsImportSheet` ตอนซ้ำหมด/โควตาเป็น 0/ไม่ได้เลือก + unit/E2E test · แก้ตัวเลข bind param ADR 0017 เป็น `809 < 999` · จดผลทดสอบเครื่องจริง R18/v1.1.0 ของ boss ครบแล้ว · boss ยืนยัน `/api/health = 1.1.1` แล้ว)
 >
@@ -19,7 +21,7 @@
 > **หมายเหตุ (2026-11-18):** R15 **ปิดรอบและออกรุ่นแล้ว v0.13.0** (2026-11-18, tag `v0.13.0` → `964a6f5`) · R11–R14 ออกใน **v0.12.0** (2026-11-15) · งานค้างและสถานะจริงอยู่ที่ [docs/team/PROGRESS.md](team/PROGRESS.md) หัวข้อ **เหลือ** · ตามหมายเหตุเดิม B1, F1, F3, F4, F5 และ F6 เสร็จตาม [R15_CONTRACT.md](contracts/R15_CONTRACT.md) §0 และ **F2 ความเร็วยังเปิดบางส่วน** (R15b §3) · เนื้อหาด้านล่างเป็นประวัติการตัดสินใจ ไม่ใช่แผนปัจจุบัน
 
 อ่านไฟล์นี้ก่อนเริ่มงาน แล้วอ่าน `CLAUDE.md`, `PROCESS.md`, `TEAM.md`, `docs/OPERATIONS.md`, `docs/VERSIONING.md` ตามต้องการ
-เจ้าของ: boss (Jimmy) · สื่อสารภาษาไทย · แอปอยู่ที่ v1.1.1 (2026-11-25) ใช้งานจริง (ตัวเลขผู้ใช้ที่เคยบันทึกไว้ตอน v0.7.0 ยังไม่ยืนยันปัจจุบัน)
+เจ้าของ: boss (Jimmy) · สื่อสารภาษาไทย · แอปอยู่ที่ v1.2.0 (ออก 2026-11-25 · ยืนยันบน prod 2026-11-29) ใช้งานจริง (ตัวเลขผู้ใช้ที่เคยบันทึกไว้ตอน v0.7.0 ยังไม่ยืนยันปัจจุบัน)
 
 ## สถานะระบบ
 - Stack: Next.js 16.4 App Router, TS, Tailwind 4, Drizzle + Turso (libSQL), next-intl (th/en), Vitest, Playwright, Node 24

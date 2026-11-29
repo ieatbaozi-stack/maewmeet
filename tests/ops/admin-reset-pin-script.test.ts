@@ -1,6 +1,7 @@
 // scripts/admin-reset-pin.ts — break-glass ADR 0002 §7.4 · R1-8 · DB = libSQL ไฟล์ชั่วคราวที่รัน migration จริง
 // สถานการณ์จริงที่จำลอง: pepper V1 หายทุกสำเนา → boss ตั้ง V2 ใหม่ (V1 ไม่อยู่ใน env) → รันสคริปต์ → login ด้วย 123456 + cookie → ตั้ง PIN ใหม่
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RESET_PIN } from '@/lib/auth/pin-rules';
@@ -12,7 +13,8 @@ import { Client, DAY, freshPepper, GOOD_PIN, OTHER_PIN, RESET_COOKIE, setPepperE
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const SCRIPT = path.join(ROOT, 'scripts/admin-reset-pin.ts');
-const TSX = path.join(ROOT, 'node_modules/.bin/tsx');
+// node + entry ของ tsx (ข้ามแพลตฟอร์ม — .bin/tsx รันตรงบน Windows ไม่ได้ → ENOENT)
+const TSX_CLI = createRequire(import.meta.url).resolve('tsx/cli');
 const OK_ARGS = ['--username', 'boss', '--confirm-username', 'boss', '--confirm-pepper-lost'];
 
 let h: Harness;
@@ -212,7 +214,7 @@ describe('ทั้งเส้นทางจริง: pepper หาย → �
 describe('รันสคริปต์จริง (subprocess) — ผลที่พิมพ์', { timeout: 90_000 }, () => {
   const TURSO_TOKEN = 'turso-token-should-never-print-9f3a';
   const run = (argv: string[], env: Record<string, string>) => {
-    const r = spawnSync(TSX, [SCRIPT, ...argv], {
+    const r = spawnSync(process.execPath, [TSX_CLI, SCRIPT, ...argv], {
       cwd: ROOT,
       env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', ...env } as unknown as NodeJS.ProcessEnv,
       encoding: 'utf8',

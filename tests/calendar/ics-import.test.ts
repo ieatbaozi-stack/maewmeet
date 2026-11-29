@@ -1,6 +1,7 @@
 // เทสต์ pure ICS parser (ICS_IMPORT_CONTRACT §1 I1–I5 · ADR 0017) — เจ้าของ: platform
 import { describe, expect, it } from 'vitest';
 import {
+  addDays,
   buildAppointmentIcs,
   busyDedupeKey,
   ICS_IMPORT_MAX_BYTES,
@@ -13,7 +14,9 @@ import {
   sanitizeIcsSummary,
   unescapeIcsText,
 } from '@/lib/calendar';
+import { isoDateFromEpochDay } from '@/lib/calendar/ics-import';
 import { checkVisibleName } from '@/lib/shared/name-rules';
+import { Temporal } from 'temporal-polyfill';
 
 // เวลาอ้างอิงตายตัว (ไม่เรียก Date.now): 2026-11-23 12:00 Asia/Bangkok
 const NOW_MS = parseLocalDateTime('2026-11-23', '12:00', 'Asia/Bangkok');
@@ -983,5 +986,506 @@ describe('v1.2.0 R1–R4 — ขยาย RRULE (DAILY/WEEKLY/MONTHLY), EXDATE, 
     expect(datesOf('CountLeapMonthEnd')).toEqual(['2026-11-30', '2026-12-31']);
     expect(datesOf('CountFirstMonthFilter')).toEqual(['2026-11-28']);
     expect(datesOf('CountByDayOverlap')).toEqual(['2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07']);
+  });
+});
+
+describe('v1.2.1 I1–I3 — งบเดือนอดีตแยก, Object.hasOwn และ tz ของ UNTIL floating / EXDATE', () => {
+  const makeN = (n: number, lines: readonly string[]) =>
+    wrap(
+      Array.from({ length: n }, (_, i) => ['BEGIN:VEVENT', `SUMMARY:N-${i}`, ...lines, 'END:VEVENT'].join('\r\n')).join(
+        '\r\n',
+      ),
+    );
+
+  it('I1 (security L4): ไฟล์ปกติ MONTHLY+COUNT ย้อนหลังหลายปีจำนวนมากผ่านเป็น ok (ผลเท่ากับโค้ดก่อน M1 ที่ 0e61f56)', () => {
+    // 500× COUNT=60 จาก 2022-01-15 → ครั้งที่ 60 = 2026-12-15 (ครั้งเดียวที่อยู่ในช่วง 2026-11-16..2027-02-21)
+    const r500 = parseIcsToBusy(makeN(500, ['DTSTART;VALUE=DATE:20220115', 'RRULE:FREQ=MONTHLY;COUNT=60']), {
+      nowMs: NOW_MS,
+    });
+    expect(r500.ok).toBe(true);
+    if (r500.ok) {
+      expect(r500.items).toHaveLength(500);
+      expect(r500.items.every((x) => x.startDate === '2026-12-15')).toBe(true);
+    }
+
+    // 100× COUNT=240 จาก 2010-01-15 → ครั้งที่ 240 = 2029-12-15 → ในช่วงมี 2026-12-15, 2027-01-15, 2027-02-15 = 300 รายการ
+    const r100 = parseIcsToBusy(makeN(100, ['DTSTART;VALUE=DATE:20100115', 'RRULE:FREQ=MONTHLY;COUNT=240']), {
+      nowMs: NOW_MS,
+    });
+    expect(r100.ok).toBe(true);
+    if (r100.ok) {
+      expect(r100.items).toHaveLength(300);
+      expect([...new Set(r100.items.map((x) => x.startDate))]).toEqual(['2026-12-15', '2027-01-15', '2027-02-15']);
+    }
+
+    // แบบมีเวลา (TZID) ก็ผ่านเช่นกัน
+    const rTimed = parseIcsToBusy(
+      makeN(500, ['DTSTART;TZID=Asia/Bangkok:20220110T090000', 'DURATION:PT1H', 'RRULE:FREQ=MONTHLY;COUNT=60']),
+      { nowMs: NOW_MS },
+    );
+    expect(rTimed.ok).toBe(true);
+    if (rTimed.ok) expect(rTimed.items).toHaveLength(500);
+  });
+
+  it('I1: งบเดือนอดีตยัง fail-closed — 500 VEVENT ordinal สัปดาห์ที่ 5 จากปี 1900 (กินเดือนอดีตเต็มต่อ VEVENT) → TOO_LARGE', () => {
+    const fifth = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'].flatMap((d) => [`5${d}`, `-5${d}`]).join(',');
+    for (const rrule of [`FREQ=MONTHLY;BYDAY=${fifth};COUNT=10000`, 'FREQ=MONTHLY;BYMONTHDAY=-31,31,30,-30,29;COUNT=10000']) {
+      const t = performance.now();
+      const res = parseIcsToBusy(makeN(500, ['DTSTART;VALUE=DATE:19000101', `RRULE:${rrule}`]), { nowMs: NOW_MS });
+      const elapsed = performance.now() - t;
+      expect(res, rrule).toEqual({ ok: false, error: 'TOO_LARGE', limit: 'events', max: ICS_IMPORT_MAX_EXPANDED_ITEMS });
+      // เพดาน 250 ms กัน flaky บน CI (วัดจริงในเครื่อง < 100 ms · ดู Handoff v1.2.1)
+      expect(elapsed, rrule).toBeLessThan(250);
+    }
+  });
+
+  it('I2 (security L3): คีย์จากไฟล์ที่ชนชื่อบน Object.prototype ไม่หลุดผ่าน lookup table → skipped.rrule / invalid', () => {
+    const ics = wrap(
+      [
+        ['WKST=toString', 'FREQ=WEEKLY;WKST=toString;COUNT=3'],
+        ['WKST=__proto__', 'FREQ=WEEKLY;WKST=__proto__;COUNT=3'],
+        ['WKST=constructor', 'FREQ=WEEKLY;WKST=constructor;COUNT=3'],
+        ['BYDAY=__proto__ weekly', 'FREQ=WEEKLY;BYDAY=__proto__;COUNT=3'],
+        ['BYDAY=__proto__ monthly', 'FREQ=MONTHLY;BYDAY=__proto__;COUNT=3'],
+        ['BYDAY=toString', 'FREQ=MONTHLY;BYDAY=1toString;COUNT=3'],
+      ]
+        .map(([name, rrule]) =>
+          ['BEGIN:VEVENT', `SUMMARY:${name}`, 'DTSTART;VALUE=DATE:20261124', `RRULE:${rrule}`, 'END:VEVENT'].join('\r\n'),
+        )
+        .join('\r\n'),
+    );
+    const r = parseIcsToBusy(ics, { nowMs: NOW_MS });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.items).toHaveLength(0);
+    expect(r.skipped.rrule).toBe(6);
+
+    // TZID ไม่ถูกแปลงเป็นตัวพิมพ์ใหญ่ → ต้องไม่อ่าน prototype ของตาราง Windows → IANA
+    for (const tzid of ['toString', '__proto__', 'constructor', 'hasOwnProperty', 'valueOf']) {
+      expect(resolveIcsTimeZone(tzid), tzid).toBeNull();
+    }
+    const rTz = parseIcsToBusy(
+      wrap(['BEGIN:VEVENT', 'DTSTART;TZID=constructor:20261124T090000', 'DURATION:PT1H', 'END:VEVENT'].join('\r\n')),
+      { nowMs: NOW_MS },
+    );
+    expect(rTz.ok && rTz.skipped.invalid).toBe(1);
+  });
+
+  it('I3 (qa 🟢3): UNTIL floating ตีความตาม TZID ของ DTSTART (America/New_York) ไม่ใช่ defaultTz · UNTIL=…Z ผลเดิม', () => {
+    // NY 20:00 EST = 08:00 วันถัดไปที่กรุงเทพฯ · UNTIL floating 2026-11-27 20:00 (NY) → instance สุดท้าย = NY 11-27 20:00
+    // (ถ้าตีความเป็นเวลากรุงเทพฯ จะเหลือ NY 11-27 08:00 และตัด instance สุดท้ายทิ้งผิดวัน)
+    const mk = (until: string) =>
+      wrap(
+        [
+          'BEGIN:VEVENT',
+          'SUMMARY:NY Daily',
+          'DTSTART;TZID=America/New_York:20261124T200000',
+          'DURATION:PT1H',
+          `RRULE:FREQ=DAILY;UNTIL=${until}`,
+          'END:VEVENT',
+        ].join('\r\n'),
+      );
+    const startsOf = (ics: string) => {
+      const r = parseIcsToBusy(ics, { nowMs: NOW_MS });
+      expect(r.ok).toBe(true);
+      return r.ok ? r.items.map((x) => `${x.startDate} ${x.startTime}`) : [];
+    };
+
+    const expected4 = ['2026-11-25 08:00', '2026-11-26 08:00', '2026-11-27 08:00', '2026-11-28 08:00'];
+    expect(startsOf(mk('20261127T200000'))).toEqual(expected4);
+    expect(startsOf(mk('20261127T195959'))).toEqual(expected4.slice(0, 3));
+    // ตามมาตรฐาน: UNTIL เป็น UTC (NY 11-27 20:00 EST = 2026-11-28 01:00Z) ผลเท่าเดิม
+    expect(startsOf(mk('20261128T010000Z'))).toEqual(expected4);
+    expect(startsOf(mk('20261128T005959Z'))).toEqual(expected4.slice(0, 3));
+
+    // DTSTART floating + UNTIL floating ยังใช้ defaultTz (eventTz = defaultTz) เหมือนเดิม
+    const floating = wrap(
+      [
+        'BEGIN:VEVENT',
+        'SUMMARY:Floating',
+        'DTSTART:20261124T090000',
+        'DURATION:PT1H',
+        'RRULE:FREQ=DAILY;UNTIL=20261126T090000',
+        'END:VEVENT',
+      ].join('\r\n'),
+    );
+    expect(startsOf(floating)).toEqual(['2026-11-24 09:00', '2026-11-25 09:00', '2026-11-26 09:00']);
+
+    // all-day + UNTIL;VALUE=DATE ผลเดิม
+    const allDay = wrap(
+      ['BEGIN:VEVENT', 'DTSTART;VALUE=DATE:20261124', 'RRULE:FREQ=DAILY;UNTIL=20261126', 'END:VEVENT'].join('\r\n'),
+    );
+    const rAll = parseIcsToBusy(allDay, { nowMs: NOW_MS });
+    expect(rAll.ok && rAll.items.map((x) => x.startDate)).toEqual(['2026-11-24', '2026-11-25', '2026-11-26']);
+  });
+
+  it('I3 (qa 🟢4): EXDATE / RECURRENCE-ID แบบ datetime ฉายผ่าน tz ที่ใช้เทียบ instance ก่อนตัดวัน (ข้ามเที่ยงคืนระหว่าง tz)', () => {
+    // all-day master เทียบวันใน Asia/Bangkok:
+    // - EXDATE 2026-11-25 20:00Z = 2026-11-26 03:00 ที่กรุงเทพฯ → ต้องตัด 11-26 (ไม่ใช่ 11-25 ตาม wall date UTC)
+    // - EXDATE;TZID=America/New_York 2026-11-26 20:00 = 2026-11-27 08:00 ที่กรุงเทพฯ → ตัด 11-27
+    // - RECURRENCE-ID 2026-11-28 18:30Z = 2026-11-29 01:30 ที่กรุงเทพฯ → ตัด 11-29
+    const allDay = wrap(
+      [
+        'BEGIN:VEVENT',
+        'UID:allday-master@test',
+        'SUMMARY:AllDay',
+        'DTSTART;VALUE=DATE:20261124',
+        'RRULE:FREQ=DAILY;COUNT=7',
+        'EXDATE:20261125T200000Z',
+        'EXDATE;TZID=America/New_York:20261126T200000',
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:allday-master@test',
+        'RECURRENCE-ID:20261128T183000Z',
+        'STATUS:CANCELLED',
+        'DTSTART;VALUE=DATE:20261129',
+        'END:VEVENT',
+      ].join('\r\n'),
+    );
+    const rAll = parseIcsToBusy(allDay, { nowMs: NOW_MS });
+    expect(rAll.ok).toBe(true);
+    if (rAll.ok) {
+      expect(rAll.items.map((x) => x.startDate)).toEqual(['2026-11-24', '2026-11-25', '2026-11-28', '2026-11-30']);
+    }
+
+    // timed master ใน New York: EXDATE ระบุเป็นเวลากรุงเทพฯ ของอีกวัน (11-26 08:00 BKK = NY 11-25 20:00) → ตัด instance NY 11-25 ตัวเดียว
+    const timed = wrap(
+      [
+        'BEGIN:VEVENT',
+        'SUMMARY:NY Timed',
+        'DTSTART;TZID=America/New_York:20261124T200000',
+        'DURATION:PT1H',
+        'RRULE:FREQ=DAILY;COUNT=4',
+        'EXDATE;TZID=Asia/Bangkok:20261126T080000',
+        'END:VEVENT',
+      ].join('\r\n'),
+    );
+    const rTimed = parseIcsToBusy(timed, { nowMs: NOW_MS });
+    expect(rTimed.ok).toBe(true);
+    if (rTimed.ok) {
+      expect(rTimed.items.map((x) => `${x.startDate} ${x.startTime}`)).toEqual([
+        '2026-11-25 08:00',
+        '2026-11-27 08:00',
+        '2026-11-28 08:00',
+      ]);
+    }
+
+    // ตามมาตรฐาน: all-day + EXDATE;VALUE=DATE และ EXDATE floating บน master floating ผลเดิม
+    const standard = wrap(
+      [
+        'BEGIN:VEVENT',
+        'SUMMARY:StdAllDay',
+        'DTSTART;VALUE=DATE:20261124',
+        'RRULE:FREQ=DAILY;COUNT=3',
+        'EXDATE;VALUE=DATE:20261125',
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'SUMMARY:StdFloating',
+        'DTSTART:20261124T230000',
+        'DURATION:PT1H',
+        'RRULE:FREQ=DAILY;COUNT=3',
+        'EXDATE:20261125T230000',
+        'END:VEVENT',
+      ].join('\r\n'),
+    );
+    const rStd = parseIcsToBusy(standard, { nowMs: NOW_MS });
+    expect(rStd.ok).toBe(true);
+    if (rStd.ok) {
+      expect(rStd.items.filter((x) => x.title === 'StdAllDay').map((x) => x.startDate)).toEqual(['2026-11-24', '2026-11-26']);
+      expect(rStd.items.filter((x) => x.title === 'StdFloating').map((x) => x.startDate)).toEqual([
+        '2026-11-24',
+        '2026-11-26',
+      ]);
+    }
+  });
+});
+
+describe('v1.2.1 I3 (ต่อ) — EXDATE / RECURRENCE-ID แบบ floating ตีความตาม eventTz ของ master', () => {
+  const nyMaster = (extra: readonly string[]) =>
+    [
+      'BEGIN:VEVENT',
+      'UID:ny-master@test',
+      'SUMMARY:NY Master',
+      'DTSTART;TZID=America/New_York:20261124T200000',
+      'DURATION:PT1H',
+      'RRULE:FREQ=DAILY;COUNT=5',
+      ...extra,
+      'END:VEVENT',
+    ].join('\r\n');
+  const startsOf = (ics: string) => {
+    const r = parseIcsToBusy(ics, { nowMs: NOW_MS });
+    expect(r.ok).toBe(true);
+    return r.ok ? r.items.filter((x) => x.title === 'NY Master').map((x) => `${x.startDate} ${x.startTime}`) : [];
+  };
+  // NY 20:00 EST = 08:00 วันถัดไปที่กรุงเทพฯ → instance NY 11-24..11-28 = BKK 11-25..11-29
+  const all = ['2026-11-25 08:00', '2026-11-26 08:00', '2026-11-27 08:00', '2026-11-28 08:00', '2026-11-29 08:00'];
+
+  it('EXDATE floating (ไม่มี Z/TZID) บน master TZID=America/New_York ตัด instance NY ตัวที่ตรง (ไม่ตีความเป็น Asia/Bangkok)', () => {
+    // floating 2026-11-25 20:00 → NY 11-25 20:00 = instance ที่ 2 (ถ้าตีความเป็นกรุงเทพฯ จะไม่ตรง instance ใดเลย)
+    expect(startsOf(wrap(nyMaster(['EXDATE:20261125T200000'])))).toEqual([all[0], ...all.slice(2)]);
+    // หลายค่าในบรรทัดเดียว + ค่าที่ไม่ตรง instance (BKK 08:00 แบบ floating = NY 08:00 ไม่มี instance) ไม่ตัดอะไรเพิ่ม
+    expect(startsOf(wrap(nyMaster(['EXDATE:20261126T200000,20261127T080000'])))).toEqual([
+      all[0],
+      all[1],
+      ...all.slice(3),
+    ]);
+  });
+
+  it('RECURRENCE-ID floating ของ UID เดียวกันตีความตาม eventTz ของ master (ก่อนหรือหลัง master ก็ได้)', () => {
+    const override = [
+      'BEGIN:VEVENT',
+      'UID:ny-master@test',
+      'RECURRENCE-ID:20261127T200000',
+      'STATUS:CANCELLED',
+      'DTSTART;TZID=America/New_York:20261127T200000',
+      'DURATION:PT1H',
+      'END:VEVENT',
+    ].join('\r\n');
+    const expected = [...all.slice(0, 3), all[4]];
+    expect(startsOf(wrap([override, nyMaster([])].join('\r\n')))).toEqual(expected);
+    expect(startsOf(wrap([nyMaster([]), override].join('\r\n')))).toEqual(expected);
+  });
+
+  it('กรณีตามมาตรฐานผลเดิม: EXDATE/RECURRENCE-ID ที่มี TZID หรือ Z และ master floating + EXDATE floating', () => {
+    expect(startsOf(wrap(nyMaster(['EXDATE;TZID=America/New_York:20261125T200000'])))).toEqual([all[0], ...all.slice(2)]);
+    // NY 11-26 20:00 EST = 2026-11-27 01:00Z
+    expect(startsOf(wrap(nyMaster(['EXDATE:20261127T010000Z'])))).toEqual([all[0], all[1], ...all.slice(3)]);
+    const overrideZ = [
+      'BEGIN:VEVENT',
+      'UID:ny-master@test',
+      'RECURRENCE-ID;TZID=America/New_York:20261128T200000',
+      'STATUS:CANCELLED',
+      'DTSTART;TZID=America/New_York:20261128T200000',
+      'DURATION:PT1H',
+      'END:VEVENT',
+    ].join('\r\n');
+    expect(startsOf(wrap([nyMaster([]), overrideZ].join('\r\n')))).toEqual(all.slice(0, 4));
+
+    // master floating (eventTz = defaultTz) + EXDATE floating → ตีความเป็น Asia/Bangkok เหมือนเดิม
+    const floating = wrap(
+      [
+        'BEGIN:VEVENT',
+        'SUMMARY:NY Master',
+        'DTSTART:20261124T090000',
+        'DURATION:PT1H',
+        'RRULE:FREQ=DAILY;COUNT=3',
+        'EXDATE:20261125T090000',
+        'END:VEVENT',
+      ].join('\r\n'),
+    );
+    expect(startsOf(floating)).toEqual(['2026-11-24 09:00', '2026-11-26 09:00']);
+  });
+});
+
+describe('v1.2.1 security M1 — RECURRENCE-ID × eventTz มีงบรวมระดับไฟล์ และ parse ค่าที่ไม่ขึ้นกับ tz ครั้งเดียว', () => {
+  const ZONES = Intl.supportedValuesOf('timeZone');
+  // วันที่ที่ k ของปี 2020 (เลขคณิตบน PlainDate ผ่าน addDays ของ lib กลาง)
+  const day2020 = (k: number) => addDays('2020-01-01', k).replaceAll('-', '');
+  // ไฟล์ตามขั้นตอนทำซ้ำใน docs/reports/security-v1.2.1.md (🟡 M1): 1 UID × 200 RECURRENCE-ID + 300 master TZID ไม่ซ้ำกัน
+  const ridAttack = (rid: (ymd: string) => string, masters = 300) => {
+    const parts: string[] = [];
+    for (let k = 0; k < 200; k++) {
+      const ymd = day2020(k);
+      parts.push(
+        ['BEGIN:VEVENT', 'UID:X', rid(ymd), `DTSTART:${ymd}T100000Z`, 'DURATION:PT1H', 'STATUS:CANCELLED', 'END:VEVENT'].join(
+          '\r\n',
+        ),
+      );
+    }
+    for (let m = 0; m < masters; m++) {
+      parts.push(
+        [
+          'BEGIN:VEVENT',
+          'UID:X',
+          `DTSTART;TZID=${ZONES[m % ZONES.length]}:20200101T090000`,
+          'DURATION:PT1H',
+          'RRULE:FREQ=DAILY;UNTIL=20200301T000000Z',
+          'END:VEVENT',
+        ].join('\r\n'),
+      );
+    }
+    return wrap(parts.join('\r\n'));
+  };
+  const ATTACK_NOW = parseLocalDateTime('2026-11-29', '10:00', 'Asia/Bangkok');
+  const timed = (ics: string) => {
+    const t = performance.now();
+    const res = parseIcsToBusy(ics, { nowMs: ATTACK_NOW, defaultTz: 'Asia/Bangkok' });
+    return { res, elapsed: performance.now() - t };
+  };
+
+  it('RECURRENCE-ID floating 200 ค่า × master 300 tz → TOO_LARGE (fail-closed) และเร็ว', () => {
+    expect(ZONES.length).toBeGreaterThanOrEqual(300);
+    const ics = ridAttack((ymd) => `RECURRENCE-ID:${ymd}T020000`);
+    expect(ics.length).toBeLessThan(ICS_IMPORT_MAX_BYTES);
+    const { res, elapsed } = timed(ics);
+    expect(res).toEqual({ ok: false, error: 'TOO_LARGE', limit: 'events', max: ICS_IMPORT_MAX_EXPANDED_ITEMS });
+    // เพดาน 250 ms กัน flaky บน CI (วัดจริงในเครื่อง median < 10 ms · ดู Handoff security M1 v1.2.1)
+    expect(elapsed).toBeLessThan(250);
+  });
+
+  it('RECURRENCE-ID แบบ Z / TZID / VALUE=DATE (ไม่ขึ้นกับ eventTz) × master 300 tz → ok ไม่กินงบ และเร็ว', () => {
+    for (const rid of [
+      (ymd: string) => `RECURRENCE-ID:${ymd}T020000Z`,
+      (ymd: string) => `RECURRENCE-ID;TZID=Asia/Tokyo:${ymd}T020000`,
+      (ymd: string) => `RECURRENCE-ID;VALUE=DATE:${ymd}`,
+    ]) {
+      const { res, elapsed } = timed(ridAttack(rid));
+      expect(res.ok, rid('20200101')).toBe(true);
+      if (res.ok) {
+        expect(res.items).toHaveLength(0);
+        expect(res.skipped.past).toBe(300);
+        expect(res.skipped.cancelled).toBe(200);
+      }
+      expect(elapsed, rid('20200101')).toBeLessThan(250);
+    }
+  });
+
+  it('ไฟล์ใต้งบ (200 ค่า floating × 10 tz = 2,000 พอดี) ยัง ok · เกินไป 1 master → TOO_LARGE', () => {
+    const under = timed(ridAttack((ymd) => `RECURRENCE-ID:${ymd}T020000`, 10));
+    expect(under.res.ok).toBe(true);
+    expect(under.elapsed).toBeLessThan(250);
+    const over = timed(ridAttack((ymd) => `RECURRENCE-ID:${ymd}T020000`, 11));
+    expect(over.res).toEqual({ ok: false, error: 'TOO_LARGE', limit: 'events', max: ICS_IMPORT_MAX_EXPANDED_ITEMS });
+  });
+
+  it('RECURRENCE-ID floating ตัวเดียวตีความแยกตาม eventTz ของแต่ละ master ใน UID เดียวกัน (timed หลาย tz + all-day)', () => {
+    const master = (summary: string, dtstart: readonly string[]) =>
+      ['BEGIN:VEVENT', 'UID:multi@test', `SUMMARY:${summary}`, ...dtstart, 'RRULE:FREQ=DAILY;COUNT=5', 'END:VEVENT'].join('\r\n');
+    const ics = wrap(
+      [
+        master('NY', ['DTSTART;TZID=America/New_York:20261124T200000', 'DURATION:PT1H']),
+        [
+          'BEGIN:VEVENT',
+          'UID:multi@test',
+          'RECURRENCE-ID:20261126T200000',
+          'STATUS:CANCELLED',
+          'DTSTART:20261127T010000Z',
+          'DURATION:PT1H',
+          'END:VEVENT',
+        ].join('\r\n'),
+        master('TK', ['DTSTART;TZID=Asia/Tokyo:20261124T200000', 'DURATION:PT1H']),
+        master('AD', ['DTSTART;VALUE=DATE:20261124']),
+      ].join('\r\n'),
+    );
+    const r = parseIcsToBusy(ics, { nowMs: NOW_MS });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const of = (t: string) => r.items.filter((x) => x.title === t).map((x) => `${x.startDate} ${x.startTime ?? ''}`.trim());
+    // NY 11-26 20:00 EST (= BKK 11-27 08:00) ถูกตัด
+    expect(of('NY')).toEqual(['2026-11-25 08:00', '2026-11-26 08:00', '2026-11-28 08:00', '2026-11-29 08:00']);
+    // Tokyo 11-26 20:00 (= BKK 11-26 18:00) ถูกตัด
+    expect(of('TK')).toEqual(['2026-11-24 18:00', '2026-11-25 18:00', '2026-11-27 18:00', '2026-11-28 18:00']);
+    // all-day: floating ตีความใน defaultTz (Asia/Bangkok) → วัน 11-26 ถูกตัด
+    expect(of('AD')).toEqual(['2026-11-24', '2026-11-25', '2026-11-27', '2026-11-28']);
+  });
+});
+
+describe('v1.2.1 security L3 — ฉายวัน EXDATE ของ master ทั้งวันแบบเร็ว (ผลต้องเท่าการฉายผ่าน Instant)', () => {
+  const allDayDates = (ics: string, opts: { nowMs: number; defaultTz?: string }, title: string) => {
+    const r = parseIcsToBusy(ics, opts);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return [];
+    return r.items.filter((x) => x.title === title).map((x) => x.startDate);
+  };
+  const master = (title: string, dtstart: string, count: number, exdates: readonly string[]) =>
+    [
+      'BEGIN:VEVENT',
+      `SUMMARY:${title}`,
+      `DTSTART;VALUE=DATE:${dtstart}`,
+      `RRULE:FREQ=DAILY;COUNT=${count}`,
+      ...exdates,
+      'END:VEVENT',
+    ].join('\r\n');
+
+  it('isoDateFromEpochDay ตรงกับ oracle อิสระทุกวัน 1899-12-01 … 2201-01-31 (ครอบช่วงปีที่ ICS รับ ± ขอบ)', () => {
+    const epoch = Temporal.PlainDate.from('1970-01-01');
+    const DAY_MS = 86_400_000;
+    // oracle ทุกวัน: Date ของ JS ใช้ปฏิทิน proleptic Gregorian UTC (ECMA-262 §21.4.1) — เร็วพอให้ไล่ครบทุกวัน
+    const first = Date.UTC(1899, 11, 1) / DAY_MS;
+    const last = Date.UTC(2201, 0, 31) / DAY_MS;
+    let n = 0;
+    let mismatches = 0;
+    for (let epochDay = first; epochDay <= last; epochDay++) {
+      if (isoDateFromEpochDay(epochDay) !== new Date(epochDay * DAY_MS).toISOString().slice(0, 10)) mismatches++;
+      n++;
+    }
+    expect(n).toBe(110_000);
+    expect(mismatches).toBe(0);
+    // oracle ที่สอง (Temporal) แบบสุ่มตัวอย่างทุก 997 วัน + ขอบช่วง
+    let temporalChecked = 0;
+    for (let epochDay = first; epochDay <= last; epochDay += 997) {
+      expect(isoDateFromEpochDay(epochDay)).toBe(epoch.add({ days: epochDay }).toString());
+      temporalChecked++;
+    }
+    expect(isoDateFromEpochDay(first)).toBe('1899-12-01');
+    expect(isoDateFromEpochDay(last)).toBe('2201-01-31');
+    expect(temporalChecked).toBeGreaterThan(100);
+    // ขอบ epoch · ปีอธิกสุรทิน (2000 หาร 400 ลงตัว) · ปีศตวรรษที่ไม่อธิก (1900, 2100)
+    const day = (iso: string) => Temporal.PlainDate.from(iso).since(epoch, { largestUnit: 'day' }).days;
+    expect(isoDateFromEpochDay(0)).toBe('1970-01-01');
+    expect(isoDateFromEpochDay(-1)).toBe('1969-12-31');
+    expect(isoDateFromEpochDay(day('2000-02-28') + 1)).toBe('2000-02-29');
+    expect(isoDateFromEpochDay(day('2100-02-28') + 1)).toBe('2100-03-01');
+    expect(isoDateFromEpochDay(day('1900-02-28') + 1)).toBe('1900-03-01');
+    expect(isoDateFromEpochDay(day('2200-02-28') + 1)).toBe('2200-03-01');
+    expect(isoDateFromEpochDay(day('2028-02-28') + 1)).toBe('2028-02-29');
+    expect(isoDateFromEpochDay(day('2199-12-31') + 1)).toBe('2200-01-01');
+  });
+
+  it('EXDATE TZID = defaultTz / floating บน master ทั้งวัน (เส้นทางเร็ว) และ Z / TZID อื่น ข้ามเที่ยงคืน + ค่าซ้ำข้าม master', () => {
+    const ics = wrap(
+      [
+        // TZID เดียวกับ defaultTz (Asia/Bangkok) — 23:59:59 ยังเป็นวันเดิม
+        master('SameTz', '20261124', 5, ['EXDATE;TZID=Asia/Bangkok:20261125T235959']),
+        // floating = defaultTz · 00:00:00 เป็นวันใหม่
+        master('Floating', '20261124', 5, ['EXDATE:20261126T000000']),
+        // 2026-11-25 17:00Z = 11-26 00:00 กรุงเทพฯ · NY 2026-11-26 12:00 = 11-27 00:00 กรุงเทพฯ
+        master('Z', '20261124', 5, ['EXDATE:20261125T170000Z']),
+        master('NY', '20261124', 5, ['EXDATE;TZID=America/New_York:20261126T120000']),
+        // ค่าเดียวกันหลาย master (ใช้แคชต่อไฟล์) ต้องได้ผลเท่ากันทุกตัว
+        master('Dup1', '20261124', 5, ['EXDATE:20261125T170000Z,20261127T090000']),
+        master('Dup2', '20261124', 5, ['EXDATE:20261125T170000Z,20261127T090000']),
+      ].join('\r\n'),
+    );
+    const opts = { nowMs: NOW_MS };
+    expect(allDayDates(ics, opts, 'SameTz')).toEqual(['2026-11-24', '2026-11-26', '2026-11-27', '2026-11-28']);
+    expect(allDayDates(ics, opts, 'Floating')).toEqual(['2026-11-24', '2026-11-25', '2026-11-27', '2026-11-28']);
+    expect(allDayDates(ics, opts, 'Z')).toEqual(['2026-11-24', '2026-11-25', '2026-11-27', '2026-11-28']);
+    expect(allDayDates(ics, opts, 'NY')).toEqual(['2026-11-24', '2026-11-25', '2026-11-26', '2026-11-28']);
+    expect(allDayDates(ics, opts, 'Dup1')).toEqual(['2026-11-24', '2026-11-25', '2026-11-28']);
+    expect(allDayDates(ics, opts, 'Dup2')).toEqual(['2026-11-24', '2026-11-25', '2026-11-28']);
+  });
+
+  it('ข้ามปี + ปีอธิกสุรทิน: EXDATE Z / TZID อื่นที่ตกวัน 1 ม.ค. และ 29 ก.พ. ตามเวลากรุงเทพฯ', () => {
+    const now = parseLocalDateTime('2027-12-30', '12:00', 'Asia/Bangkok');
+    const ics = wrap(
+      [
+        // 2027-12-31 17:00Z = 2028-01-01 00:00 กรุงเทพฯ
+        master('NewYear', '20271230', 4, ['EXDATE:20271231T170000Z']),
+        // 2028-02-28 20:00Z = 02-29 03:00 · NY 2028-02-29 12:00 = 03-01 00:00 กรุงเทพฯ
+        master('Leap', '20280227', 5, ['EXDATE:20280228T200000Z', 'EXDATE;TZID=America/New_York:20280229T120000']),
+      ].join('\r\n'),
+    );
+    const opts = { nowMs: now };
+    expect(allDayDates(ics, opts, 'NewYear')).toEqual(['2027-12-30', '2027-12-31', '2028-01-02']);
+    expect(allDayDates(ics, opts, 'Leap')).toEqual(['2028-02-27', '2028-02-28', '2028-03-02']);
+  });
+
+  it('DST gap ข้ามวัน (Pacific/Apia ข้าม 2011-12-30 ทั้งวัน): TZID = defaultTz / floating ได้วันเดียวกับการฉายผ่าน Instant', () => {
+    const tz = 'Pacific/Apia';
+    const now = parseLocalDateTime('2011-12-28', '12:00', tz);
+    // 2011-12-30 10:00 ไม่มีจริงที่ Apia → disambiguation compatible = 2011-12-31 10:00 → ตัด 12-31 (ไม่ใช่ 12-30)
+    const ics = wrap(
+      [
+        master('SameTz', '20111229', 4, [`EXDATE;TZID=${tz}:20111230T100000`]),
+        master('Floating', '20111229', 4, ['EXDATE:20111230T100000']),
+        // 2011-12-30 21:00Z = 2011-12-31 11:00 ที่ Apia (UTC+14)
+        master('Z', '20111229', 4, ['EXDATE:20111230T210000Z']),
+      ].join('\r\n'),
+    );
+    const opts = { nowMs: now, defaultTz: tz };
+    for (const title of ['SameTz', 'Floating', 'Z']) {
+      expect(allDayDates(ics, opts, title)).toEqual(['2011-12-29', '2011-12-30', '2012-01-01']);
+    }
   });
 });

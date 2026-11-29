@@ -31,6 +31,15 @@ const MAX_RRULE_STEPS = 2_000;
 // งบรวมระดับไฟล์ข้ามทุก VEVENT (security M1): กัน 500×MONTHLY+COUNT จากปี 1900 บล็อก CPU แต่ไม่ขวางไฟล์จริงปกติ
 const MAX_TOTAL_RRULE_STEPS = 12_000;
 const MAX_TOTAL_EVALUATED_DATES = 25_000;
+// งบแยกสำหรับเดือนอดีตที่นับด้วยเลขคณิต/bitmask (ไม่สร้าง Temporal.PlainDate) ใน MONTHLY (security L4 · V1_2_1 I1)
+// ต้นทุนต่อเดือนคงที่ (≤ 35 BYDAY / 31 BYMONTHDAY) จึงตั้งสูงกว่างบ step ได้มากโดยชุดโจมตี M1 ยัง < 100 ms
+const MAX_TOTAL_RRULE_PAST_MONTHS = 100_000;
+// งบรวมระดับไฟล์ของงาน resolve RECURRENCE-ID (security-v1.2.1 M1): นับทุกค่าที่ต้องแปลง Temporal ตาม tz ของ master
+// (ค่า floating ต่อคู่ eventTz+UID ใหม่ + การฉายวันให้ master all-day ครั้งเดียวต่อ UID) · ค่าที่มี Z/TZID/VALUE=DATE
+// parse ครั้งเดียวต่อ VEVENT ในเฟส 2 ไม่นับ (มีเพดาน ICS_IMPORT_MAX_EVENTS อยู่แล้ว)
+// ไฟล์ปกติ: 1 UID มี master เดียว (RFC 5545) → ทุก override ถูก resolve ≤ 2 ครั้ง (timed 1 + all-day 1)
+// รวมไม่เกิน 2 × ICS_IMPORT_MAX_EVENTS = 1_000 · ตั้ง 2_000 = เผื่อ 2 เท่า · ชุดโจมตี 200×300 tz = 60_000 → TOO_LARGE
+const MAX_TOTAL_OVERRIDE_RESOLUTIONS = 2_000;
 const MAX_BYDAY_ITEMS = 35;
 const MAX_BYMONTHDAY_ITEMS = 31;
 const MAX_INTERVAL: Readonly<Record<'DAILY' | 'WEEKLY' | 'MONTHLY', number>> = {
@@ -38,6 +47,11 @@ const MAX_INTERVAL: Readonly<Record<'DAILY' | 'WEEKLY' | 'MONTHLY', number>> = {
   WEEKLY: 52,
   MONTHLY: 12,
 };
+
+/** อ่าน lookup table ด้วยคีย์จากไฟล์เฉพาะ own property — กันคีย์อย่าง toString/__proto__/constructor (security L3 · V1_2_1 I2) */
+function lookupOwn<T>(table: Readonly<Record<string, T>>, key: string): T | undefined {
+  return Object.hasOwn(table, key) ? table[key] : undefined;
+}
 
 /** คีย์เหตุผลที่ข้ามรายการในหน้า preview (I4 · V1_2_CONTRACT R3) */
 export type IcsSkipCounts = {
@@ -384,7 +398,7 @@ export function resolveIcsTimeZone(rawTzid: string): string | null {
     const stripped = cleaned.slice(1);
     if (isValidTimeZone(stripped as unknown)) return stripped;
   }
-  const win = WINDOWS_TO_IANA[cleaned] ?? WINDOWS_TO_IANA_LOWER.get(cleaned.toLowerCase());
+  const win = lookupOwn(WINDOWS_TO_IANA, cleaned) ?? WINDOWS_TO_IANA_LOWER.get(cleaned.toLowerCase());
   if (win && isValidTimeZone(win as unknown)) return win;
   return null;
 }
@@ -405,6 +419,10 @@ type ParsedDateValue =
       readonly year: number;
       readonly plainDateTime: Temporal.PlainDateTime;
       readonly eventTz: string;
+      /** instant เดียวกับ epochMs ใน eventTz (ได้มาตอน parse อยู่แล้ว) · ใช้ตัดวันโดยไม่ต้องสร้าง Instant ใหม่ (security-v1.2.1 L3) */
+      readonly zoned: Temporal.ZonedDateTime;
+      /** true = ไม่มี Z และไม่มี TZID → ตีความตาม tz ที่ผู้เรียกส่งมา (defaultTz / eventTz ของ master) */
+      readonly floating: boolean;
     };
 
 function parseDateToken(val: string): Extract<ParsedDateValue, { kind: 'date' }> | null {
@@ -455,12 +473,15 @@ function parseDateTimeToken(prop: PropEntry, defaultTz: string): ParsedDateValue
   }
 
   if (isUtc) {
+    const zoned = pdt.toZonedDateTime('UTC');
     return {
       kind: 'datetime',
-      epochMs: pdt.toZonedDateTime('UTC').epochMilliseconds,
+      epochMs: zoned.epochMilliseconds,
       year,
       plainDateTime: pdt,
       eventTz: 'UTC',
+      zoned,
+      floating: false,
     };
   }
 
@@ -468,22 +489,28 @@ function parseDateTimeToken(prop: PropEntry, defaultTz: string): ParsedDateValue
   if (rawTzid !== undefined) {
     const resolved = resolveIcsTimeZone(rawTzid);
     if (!resolved) return null;
+    const zoned = pdt.toZonedDateTime(resolved, { disambiguation: 'compatible' });
     return {
       kind: 'datetime',
-      epochMs: pdt.toZonedDateTime(resolved, { disambiguation: 'compatible' }).epochMilliseconds,
+      epochMs: zoned.epochMilliseconds,
       year,
       plainDateTime: pdt,
       eventTz: resolved,
+      zoned,
+      floating: false,
     };
   }
 
   // Floating time → defaultTz
+  const zoned = pdt.toZonedDateTime(defaultTz, { disambiguation: 'compatible' });
   return {
     kind: 'datetime',
-    epochMs: pdt.toZonedDateTime(defaultTz, { disambiguation: 'compatible' }).epochMilliseconds,
+    epochMs: zoned.epochMilliseconds,
     year,
     plainDateTime: pdt,
     eventTz: defaultTz,
+    zoned,
+    floating: true,
   };
 }
 
@@ -569,7 +596,6 @@ function parseRrule(
   raw: string,
   startKind: 'date' | 'datetime',
   eventTz: string,
-  defaultTz: string,
 ): ParsedRrule | null {
   const trimmed = raw.trim();
   if (!trimmed || trimmed.length > MAX_RRULE_LENGTH) return null;
@@ -597,7 +623,10 @@ function parseRrule(
   if (kv.INTERVAL !== undefined) {
     if (kv.INTERVAL.length > 4 || !isDigits(kv.INTERVAL)) return null;
     interval = Number(kv.INTERVAL);
-    if (!Number.isSafeInteger(interval) || interval < 1 || interval > MAX_INTERVAL[freq]) return null;
+    const maxInterval = lookupOwn(MAX_INTERVAL, freq);
+    if (maxInterval === undefined || !Number.isSafeInteger(interval) || interval < 1 || interval > maxInterval) {
+      return null;
+    }
   }
 
   // RFC 5545 §3.3.10 ห้ามมี COUNT และ UNTIL พร้อมกัน
@@ -613,13 +642,15 @@ function parseRrule(
   let untilDate: Temporal.PlainDate | undefined;
   let untilMs: EpochMs | undefined;
   if (kv.UNTIL !== undefined) {
-    const parsedUntil = parseDateTimeToken({ value: kv.UNTIL, params: Object.create(null) as Record<string, string> }, defaultTz);
+    // UNTIL ไม่มี Z และไม่ใช่ VALUE=DATE (floating) ตีความตาม eventTz ของ DTSTART ไม่ใช่ defaultTz (qa 🟢3 · V1_2_1 I3)
+    // UNTIL=…Z / VALUE=DATE ไม่ขึ้นกับ tz นี้ → ผลเดิม · all-day มี eventTz = defaultTz อยู่แล้ว
+    const parsedUntil = parseDateTimeToken({ value: kv.UNTIL, params: Object.create(null) as Record<string, string> }, eventTz);
     if (!parsedUntil) return null;
     if (startKind === 'date') {
       if (parsedUntil.kind === 'date') {
         untilDate = parsedUntil.plainDate;
       } else {
-        untilDate = Temporal.Instant.fromEpochMilliseconds(parsedUntil.epochMs).toZonedDateTimeISO(defaultTz).toPlainDate();
+        untilDate = Temporal.Instant.fromEpochMilliseconds(parsedUntil.epochMs).toZonedDateTimeISO(eventTz).toPlainDate();
       }
     } else if (parsedUntil.kind === 'datetime') {
       untilMs = parsedUntil.epochMs;
@@ -635,7 +666,7 @@ function parseRrule(
 
   let wkst = 1; // MO
   if (kv.WKST !== undefined) {
-    const w = WEEKDAY_TO_ISO[kv.WKST];
+    const w = lookupOwn(WEEKDAY_TO_ISO, kv.WKST);
     if (w === undefined) return null;
     wkst = w;
   }
@@ -654,7 +685,9 @@ function parseRrule(
       for (const tok of tokens) {
         const m = BYDAY_RE.exec(tok);
         if (!m || m[1] !== undefined) return null;
-        set.add(WEEKDAY_TO_ISO[m[2]!]!);
+        const dow = lookupOwn(WEEKDAY_TO_ISO, m[2]!);
+        if (dow === undefined) return null;
+        set.add(dow);
       }
       weeklyDays = [...set].sort((a, b) => a - b);
     } else {
@@ -664,7 +697,8 @@ function parseRrule(
         const m = BYDAY_RE.exec(tok);
         if (!m) return null;
         const ordinal = m[1] !== undefined ? Number(m[1]) : undefined;
-        const dow = WEEKDAY_TO_ISO[m[2]!]!;
+        const dow = lookupOwn(WEEKDAY_TO_ISO, m[2]!);
+        if (dow === undefined) return null;
         const key = `${ordinal ?? ''}:${dow}`;
         if (seen.has(key)) continue;
         seen.add(key);
@@ -715,16 +749,96 @@ function createExclusionSet(): ExclusionSet {
   return { dates: new Set(), epochs: new Set(), dateFromDateTime: new Set() };
 }
 
-function addExclusion(set: ExclusionSet, parsed: ParsedDateValue): void {
+/**
+ * projectTz = tz ที่ใช้เทียบวันของ instance (= eventTz ของ master · all-day = defaultTz) · datetime ฉาย instant ผ่าน tz นี้ก่อนตัดวัน
+ * ไม่ใช้ wall date ของ TZID/UTC ในไฟล์ตรงๆ (qa 🟢4 · V1_2_1 I3)
+ * projectTz = null → ไม่ฉายวัน (master แบบ timed อ่านแค่ epochs/dates · security-v1.2.1 M1)
+ * ค่า floating / TZID ที่ resolve แล้วเท่ากับ projectTz: `zoned` คือ instant เดียวกันใน tz เดียวกันอยู่แล้ว →
+ * อ่านวันจาก `zoned` ตรงๆ (เท่าการฉายผ่าน Instant ทุกกรณี รวม DST gap ที่เลื่อนข้ามวัน) · Z / TZID ที่ต่างจาก
+ * projectTz จริงเท่านั้นที่ต้องฉายผ่าน tz (แคชต่อไฟล์) (security-v1.2.1 L3)
+ */
+function addExclusion(
+  set: ExclusionSet,
+  parsed: ParsedDateValue,
+  projectTz: string | null,
+  cache: ProjectedDateCache,
+): void {
   if (parsed.kind === 'date') {
     set.dates.add(parsed.date);
   } else {
     set.epochs.add(parsed.epochMs);
-    set.dateFromDateTime.add(parsed.plainDateTime.toPlainDate().toString());
+    if (projectTz === null) return;
+    set.dateFromDateTime.add(
+      parsed.eventTz === projectTz
+        ? parsed.zoned.toPlainDate().toString()
+        : projectEpochToDate(parsed.epochMs, projectTz, cache, parsed.zoned),
+    );
   }
 }
 
-function parseExdates(entries: readonly PropEntry[] | undefined, defaultTz: string, target: ExclusionSet): boolean {
+/** แคชผลฉาย instant → วันท้องถิ่น ต่อไฟล์: tz → epochMs → วัน (security-v1.2.1 L3) */
+type ProjectedDateCache = Map<string, Map<EpochMs, DateISO>>;
+
+const pad2Iso = (n: number): string => (n < 10 ? `0${n}` : String(n));
+
+/**
+ * epoch day (นับจาก 1970-01-01 · ติดลบได้) → 'YYYY-MM-DD' ตามปฏิทิน proleptic Gregorian (ผกผันของ days_from_civil
+ * ของ H. Hinnant — เลขจำนวนเต็มล้วน) · ใช้กับปีที่ ICS รับ (1900–2200 ± 1 วัน) ซึ่งเป็นเลข 4 หลักเสมอ
+ * เทสต์เทียบ Temporal ทุกวันในช่วงนั้นอยู่ใน tests/calendar/ics-import.test.ts
+ */
+export function isoDateFromEpochDay(epochDay: number): DateISO {
+  const z = epochDay + 719_468;
+  const era = Math.floor(z / 146_097);
+  const doe = z - era * 146_097;
+  const yoe = Math.floor((doe - Math.floor(doe / 1_460) + Math.floor(doe / 36_524) - Math.floor(doe / 146_096)) / 365);
+  const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
+  const mp = Math.floor((5 * doy + 2) / 153);
+  const day = doy - Math.floor((153 * mp + 2) / 5) + 1;
+  const month = mp < 10 ? mp + 3 : mp - 9;
+  const year = yoe + era * 400 + (month <= 2 ? 1 : 0);
+  return `${year}-${pad2Iso(month)}-${pad2Iso(day)}`;
+}
+
+/**
+ * ฉาย instant เป็นวันท้องถิ่นใน tz · ผลขึ้นกับ (tz, epochMs) เท่านั้น → แคชต่อไฟล์ได้โดยผลไม่เปลี่ยน
+ * zoned (ถ้ามี) = instant เดียวกับ epochMs ใน tz อื่น → withTimeZone ได้ instant เดียวกันโดยไม่ต้องสร้าง Instant ใหม่
+ * วัน = floor((epochMs + offset ของ tz ณ instant นั้น) / 1 วัน) — Temporal คิด toPlainDate จากค่าเดียวกันนี้
+ * จึงเท่า `toPlainDate().toString()` ทุกไบต์ แต่ไม่ต้องสร้าง PlainDate (security-v1.2.1 L3)
+ */
+function projectEpochToDate(
+  epochMs: EpochMs,
+  tz: string,
+  cache: ProjectedDateCache,
+  zoned?: Temporal.ZonedDateTime,
+): DateISO {
+  let byEpoch = cache.get(tz);
+  if (!byEpoch) {
+    byEpoch = new Map();
+    cache.set(tz, byEpoch);
+  }
+  let date = byEpoch.get(epochMs);
+  if (date === undefined) {
+    const inTz = zoned
+      ? zoned.withTimeZone(tz)
+      : Temporal.Instant.fromEpochMilliseconds(epochMs).toZonedDateTimeISO(tz);
+    date = isoDateFromEpochDay(Math.floor((epochMs + inTz.offsetNanoseconds / 1_000_000) / 86_400_000));
+    byEpoch.set(epochMs, date);
+  }
+  return date;
+}
+
+/**
+ * eventTz = tz ของ DTSTART ของ master: ใช้ทั้งตีความ EXDATE floating (ไม่มี Z/TZID) และฉายวันก่อนตัด
+ * เหมือน UNTIL floating (V1_2_1 I3) · EXDATE ที่มี Z / TZID / VALUE=DATE ไม่ขึ้นกับ eventTz ในการตีความ
+ * projectDates = false สำหรับ master แบบ timed (ไม่อ่าน dateFromDateTime)
+ */
+function parseExdates(
+  entries: readonly PropEntry[] | undefined,
+  eventTz: string,
+  target: ExclusionSet,
+  projectDates: boolean,
+  cache: ProjectedDateCache,
+): boolean {
   if (!entries || entries.length === 0) return true;
   let total = 0;
   for (const entry of entries) {
@@ -734,8 +848,8 @@ function parseExdates(entries: readonly PropEntry[] | undefined, defaultTz: stri
       if (!tok) continue;
       total++;
       if (total > MAX_EXDATES_PER_EVENT) return false;
-      const parsed = parseDateTimeToken({ value: tok, params: entry.params }, defaultTz);
-      if (parsed) addExclusion(target, parsed);
+      const parsed = parseDateTimeToken({ value: tok, params: entry.params }, eventTz);
+      if (parsed) addExclusion(target, parsed, projectDates ? eventTz : null, cache);
     }
   }
   return true;
@@ -810,29 +924,13 @@ function consumeRruleStep(ctx: ParseCtx): boolean {
   return ++ctx.rruleStepsUsed <= MAX_TOTAL_RRULE_STEPS;
 }
 
+function consumeRrulePastMonth(ctx: ParseCtx): boolean {
+  return ++ctx.rrulePastMonthsUsed <= MAX_TOTAL_RRULE_PAST_MONTHS;
+}
+
 function consumeEvaluatedDates(ctx: ParseCtx, count: number): boolean {
   ctx.rruleEvaluatedDates += count;
   return ctx.rruleEvaluatedDates <= MAX_TOTAL_EVALUATED_DATES;
-}
-
-function advanceMonthsWithDow(
-  year: number,
-  month: number,
-  firstDow: number,
-  interval: number,
-): { year: number; month: number; firstDow: number } {
-  let deltaDays = 0;
-  let y = year;
-  let m = month;
-  for (let i = 0; i < interval; i++) {
-    deltaDays += gregorianDaysInMonth(y, m);
-    m++;
-    if (m > 12) {
-      m = 1;
-      y++;
-    }
-  }
-  return { year: y, month: m, firstDow: ((firstDow - 1 + deltaDays) % 7) + 1 };
 }
 
 function expandDailyDates(
@@ -936,6 +1034,29 @@ function expandMonthlyDates(
   let firstDow = Temporal.PlainDate.from({ year, month, day: 1 }).dayOfWeek;
   const fastSkipCutoff =
     Temporal.PlainDate.compare(earliestStartDate, hardEndDate) <= 0 ? earliestStartDate : hardEndDate;
+  // อ่าน field ของ Temporal ครั้งเดียวนอกลูป (getter ของ polyfill มีต้นทุน · ลูปเดือนอดีตต้องถูก)
+  const cutoffYear = fastSkipCutoff.year;
+  const cutoffMonth = fastSkipCutoff.month;
+  const hardEndYear = hardEndDate.year;
+  const hardEndMonth = hardEndDate.month;
+  const dtstartYear = dtstartDate.year;
+  const dtstartMonth = dtstartDate.month;
+  const dtstartDay = dtstartDate.day;
+
+  // mask ของ MONTHLY ขึ้นกับ (จำนวนวันในเดือน 28..31, dayOfWeek วันที่ 1) เท่านั้น → แคช 4×7 ช่องต่อ VEVENT
+  // ทำให้เดือนอดีตแบบเลขคณิตเป็น O(1) ต่อเดือน (security L4 · V1_2_1 I1) · -1 = ยังไม่คำนวณ
+  const maskCache = new Int32Array(28).fill(-1);
+  const popCache = new Int8Array(28);
+  const ensureMaskSlot = (dim: number, dow: number): number => {
+    const slot = (dim - 28) * 7 + (dow - 1);
+    let mask = maskCache[slot]!;
+    if (mask === -1) {
+      mask = monthlyDayMask(dim, dow, dtstartDay, rule);
+      maskCache[slot] = mask;
+      popCache[slot] = popcount31(mask);
+    }
+    return slot;
+  };
 
   const out: Temporal.PlainDate[] = [];
   let steps = 0;
@@ -943,25 +1064,28 @@ function expandMonthlyDates(
 
   for (let m = startM; ; m++) {
     if (++steps > MAX_RRULE_STEPS) return { ok: false, reason: 'UNSUPPORTED' };
-    if (!consumeRruleStep(ctx)) return { ok: false, reason: 'TOO_LARGE' };
+    const isStrictlyBeforeCutoff = year < cutoffYear || (year === cutoffYear && month < cutoffMonth);
+    // เดือนก่อน cutoff ไม่สร้าง Temporal.PlainDate (นับด้วย bitmask/เลขคณิต) → กินงบเดือนอดีตแยก (security L4 · V1_2_1 I1)
+    // เดือนที่สร้างวันจริงกินงบ step รวม + งบวันประเมินเหมือนเดิม
+    const withinBudget = isStrictlyBeforeCutoff ? consumeRrulePastMonth(ctx) : consumeRruleStep(ctx);
+    if (!withinBudget) return { ok: false, reason: 'TOO_LARGE' };
     if (year > MAX_YEAR + 1) break;
-    if (year > hardEndDate.year || (year === hardEndDate.year && month > hardEndDate.month)) break;
-
-    const isStrictlyBeforeCutoff =
-      year < fastSkipCutoff.year || (year === fastSkipCutoff.year && month < fastSkipCutoff.month);
+    if (year > hardEndYear || (year === hardEndYear && month > hardEndMonth)) break;
 
     if (!isStrictlyBeforeCutoff || rule.count !== undefined) {
       const dim = gregorianDaysInMonth(year, month);
-      const minDay = year === dtstartDate.year && month === dtstartDate.month ? dtstartDate.day : 1;
-      let mask = monthlyDayMask(dim, firstDow, dtstartDate.day, rule);
-      if (minDay > 1) mask &= ~((1 << (minDay - 1)) - 1);
+      const minDay = year === dtstartYear && month === dtstartMonth ? dtstartDay : 1;
+      const slot = ensureMaskSlot(dim, firstDow);
+      let mask = maskCache[slot]!;
+      let countInMonth = popCache[slot]!;
+      if (minDay > 1) {
+        mask &= ~((1 << (minDay - 1)) - 1);
+        countInMonth = popcount31(mask);
+      }
 
       if (isStrictlyBeforeCutoff) {
-        const countInMonth = popcount31(mask);
         if (countInMonth > 0) {
-          const needed = Math.min(countInMonth, rule.count! - emitted);
-          if (!consumeEvaluatedDates(ctx, needed)) return { ok: false, reason: 'TOO_LARGE' };
-          emitted += needed;
+          emitted += Math.min(countInMonth, rule.count! - emitted);
           if (emitted >= rule.count!) return { ok: true, dates: out };
         }
       } else if (mask !== 0) {
@@ -984,7 +1108,16 @@ function expandMonthlyDates(
       }
     }
 
-    ({ year, month, firstDow } = advanceMonthsWithDow(year, month, firstDow, rule.interval));
+    // เลื่อนไป INTERVAL เดือนถัดไปด้วยเลขคณิต (ไม่จัดสรร object ต่อเดือน)
+    let deltaDays = 0;
+    for (let i = 0; i < rule.interval; i++) {
+      deltaDays += gregorianDaysInMonth(year, month);
+      if (++month > 12) {
+        month = 1;
+        year++;
+      }
+    }
+    firstDow = ((firstDow - 1 + deltaDays) % 7) + 1;
   }
   return { ok: true, dates: out };
 }
@@ -1034,6 +1167,10 @@ type ParseCtx = {
   readonly maxItems: number;
   rruleStepsUsed: number;
   rruleEvaluatedDates: number;
+  rrulePastMonthsUsed: number;
+  overrideResolutionsUsed: number;
+  /** แคชผลฉาย instant → วันท้องถิ่นต่อไฟล์ · ค่าซ้ำข้าม master ไม่ต้องคำนวณ tz ใหม่ (security-v1.2.1 L3) */
+  readonly projectedDates: ProjectedDateCache;
 };
 
 type SingleOutcome =
@@ -1139,10 +1276,29 @@ type EventProcessOutcome =
   | { readonly status: 'none' }
   | { readonly status: 'too_large' };
 
+/**
+ * RECURRENCE-ID ของ UID หนึ่ง resolve แล้วสำหรับ master หนึ่งตัว (V1_2_1 I3 · security-v1.2.1 M1)
+ * - dates: VALUE=DATE · epochs: ค่าที่มี Z/TZID (ไม่ขึ้นกับ eventTz · parse ครั้งเดียวต่อ VEVENT)
+ * - floatingEpochs: ค่า floating ตีความใน eventTz ของ master (timed เท่านั้น · แคชต่อคู่ tz+UID)
+ * - dateFromDateTime: ทุกค่า datetime ฉายเป็นวันใน eventTz (all-day เท่านั้น · eventTz = defaultTz)
+ */
+type OverrideLookup = {
+  readonly dates: ReadonlySet<DateISO>;
+  readonly epochs: ReadonlySet<EpochMs>;
+  readonly floatingEpochs: ReadonlySet<EpochMs>;
+  readonly dateFromDateTime: ReadonlySet<DateISO>;
+};
+/** undefined = UID ไม่มี RECURRENCE-ID · 'too_large' = เกินงบ MAX_TOTAL_OVERRIDE_RESOLUTIONS (fail-closed) */
+type OverrideResolver = (
+  uid: string,
+  eventTz: string,
+  masterKind: ParsedDateValue['kind'],
+) => OverrideLookup | 'too_large' | undefined;
+
 function processRawEvent(
   ev: RawEvent,
   ctx: ParseCtx,
-  overridesByUid: ReadonlyMap<string, ExclusionSet>,
+  overridesFor: OverrideResolver,
   remainingItemBudget: number,
 ): EventProcessOutcome {
   // ลำดับการกรอง: cancelled → transparent → (multiple RRULE / RECURRENCE-ID+RRULE) → dtstart → ...
@@ -1210,14 +1366,15 @@ function processRawEvent(
 
   // ── กรณีมี RRULE (V1_2_CONTRACT §1 R1–R4) ──
   const eventTz = start.kind === 'datetime' ? start.eventTz : ctx.defaultTz;
-  const rule = parseRrule(ev.rrule!.value, start.kind, eventTz, ctx.defaultTz);
+  const rule = parseRrule(ev.rrule!.value, start.kind, eventTz);
   if (!rule) return { status: 'skip', reason: 'rrule' };
 
   const exclusions = createExclusionSet();
-  if (!parseExdates(ev.exdates, ctx.defaultTz, exclusions)) {
+  if (!parseExdates(ev.exdates, eventTz, exclusions, start.kind === 'date', ctx.projectedDates)) {
     return { status: 'skip', reason: 'rrule' };
   }
-  const uidOverrides = ev.uid ? overridesByUid.get(ev.uid) : undefined;
+  const uidOverrides = ev.uid ? overridesFor(ev.uid, eventTz, start.kind) : undefined;
+  if (uidOverrides === 'too_large') return { status: 'too_large' };
 
   const dtstartPlainDate = start.kind === 'date' ? start.plainDate : start.plainDateTime.toPlainDate();
   const spanPadDays =
@@ -1277,7 +1434,9 @@ function processRawEvent(
         exclusions.epochs.has(occStartMs) ||
         exclusions.dates.has(occDateStr) ||
         (uidOverrides !== undefined &&
-          (uidOverrides.epochs.has(occStartMs) || uidOverrides.dates.has(occDateStr)));
+          (uidOverrides.epochs.has(occStartMs) ||
+            uidOverrides.floatingEpochs.has(occStartMs) ||
+            uidOverrides.dates.has(occDateStr)));
       if (isExcluded) {
         sawExcluded = true;
         continue;
@@ -1346,6 +1505,9 @@ export function parseIcsToBusy(raw: string, options: ParseIcsOptions): ParseIcsR
     maxItems,
     rruleStepsUsed: 0,
     rruleEvaluatedDates: 0,
+    rrulePastMonthsUsed: 0,
+    overrideResolutionsUsed: 0,
+    projectedDates: new Map(),
   };
 
   // เฟส 1: สแกนโครงสร้าง VCALENDAR / VEVENT แบบ single-pass (บังคับ END:VCALENDAR ปิดครบ · V1_2_CONTRACT H1)
@@ -1457,22 +1619,85 @@ export function parseIcsToBusy(raw: string, options: ParseIcsOptions): ParseIcsR
 
   // เฟส 2: รวม RECURRENCE-ID ต่อ UID (รวมตัวที่ STATUS:CANCELLED ด้วย เพื่อตัด instance เดิมออกจาก master RRULE)
   // UID อยู่แค่ในตัวแปร local นี้ ไม่ส่งออก/ไม่เก็บ/ไม่ log
-  const overridesByUid = new Map<string, ExclusionSet>();
-  const overrideCounts = new Map<string, number>();
+  // parse ทุกค่าครั้งเดียวที่นี่ (≤ 200 ค่าที่ถูกรูปต่อ UID · นับเพดานเหมือนเดิม) แล้วแยกเป็น
+  // ค่าที่ไม่ขึ้นกับ tz (Z/TZID/VALUE=DATE) กับค่า floating ที่ต้องตีความตาม eventTz ของ master (V1_2_1 I3) ในเฟส 3
+  type UidOverrides = {
+    count: number;
+    readonly dates: Set<DateISO>;
+    readonly epochs: Set<EpochMs>;
+    readonly floating: Temporal.PlainDateTime[];
+  };
+  const overridesByUid = new Map<string, UidOverrides>();
   for (const ev of rawEvents) {
     if (!ev.uid || !ev.recurrenceId) continue;
-    const count = overrideCounts.get(ev.uid) ?? 0;
-    if (count >= MAX_EXDATES_PER_EVENT) continue;
-    const parsedRec = parseDateTimeToken(ev.recurrenceId, defaultTz);
-    if (!parsedRec) continue;
-    let set = overridesByUid.get(ev.uid);
-    if (!set) {
-      set = createExclusionSet();
-      overridesByUid.set(ev.uid, set);
+    let entry = overridesByUid.get(ev.uid);
+    if (entry && entry.count >= MAX_EXDATES_PER_EVENT) continue;
+    const parsed = parseDateTimeToken(ev.recurrenceId, defaultTz);
+    if (!parsed) continue;
+    if (!entry) {
+      entry = { count: 0, dates: new Set(), epochs: new Set(), floating: [] };
+      overridesByUid.set(ev.uid, entry);
     }
-    addExclusion(set, parsedRec);
-    overrideCounts.set(ev.uid, count + 1);
+    entry.count++;
+    if (parsed.kind === 'date') entry.dates.add(parsed.date);
+    else if (parsed.floating) entry.floating.push(parsed.plainDateTime);
+    else entry.epochs.add(parsed.epochMs);
   }
+
+  const EMPTY_EPOCHS: ReadonlySet<EpochMs> = new Set();
+  const EMPTY_DATES: ReadonlySet<DateISO> = new Set();
+  // งบรวม (security-v1.2.1 M1): จองก่อนทำงานจริง · เกิน → TOO_LARGE
+  const consumeOverrideResolutions = (n: number): boolean => {
+    ctx.overrideResolutionsUsed += n;
+    return ctx.overrideResolutionsUsed <= MAX_TOTAL_OVERRIDE_RESOLUTIONS;
+  };
+  // ชื่อ tz ไม่มีอักขระขึ้นบรรทัดใหม่ → คั่นคีย์ด้วย \n ได้ไม่ชนกัน · แคชกันคิดซ้ำเมื่อหลาย master ใช้ UID เดียวกัน
+  const floatingEpochCache = new Map<string, ReadonlySet<EpochMs>>();
+  const allDayDateCache = new Map<string, ReadonlySet<DateISO>>();
+  const overridesFor: OverrideResolver = (uid, eventTz, masterKind) => {
+    const entry = overridesByUid.get(uid);
+    if (!entry) return undefined;
+    const key = `${eventTz}\n${uid}`;
+
+    if (masterKind === 'datetime') {
+      // timed: เทียบด้วย epoch เท่านั้น → ตีความใหม่เฉพาะค่า floating · ไม่ฉายวัน
+      let floatingEpochs = floatingEpochCache.get(key);
+      if (!floatingEpochs) {
+        if (entry.floating.length === 0) {
+          floatingEpochs = EMPTY_EPOCHS;
+        } else {
+          if (!consumeOverrideResolutions(entry.floating.length)) return 'too_large';
+          const set = new Set<EpochMs>();
+          for (const pdt of entry.floating) {
+            set.add(pdt.toZonedDateTime(eventTz, { disambiguation: 'compatible' }).epochMilliseconds);
+          }
+          floatingEpochs = set;
+        }
+        floatingEpochCache.set(key, floatingEpochs);
+      }
+      return { dates: entry.dates, epochs: entry.epochs, floatingEpochs, dateFromDateTime: EMPTY_DATES };
+    }
+
+    // all-day: eventTz = defaultTz เสมอ → ฉายวันของทุกค่า datetime ครั้งเดียวต่อ UID
+    let dateFromDateTime = allDayDateCache.get(key);
+    if (!dateFromDateTime) {
+      const work = entry.epochs.size + entry.floating.length;
+      if (work === 0) {
+        dateFromDateTime = EMPTY_DATES;
+      } else {
+        if (!consumeOverrideResolutions(work)) return 'too_large';
+        const set = new Set<DateISO>();
+        for (const epochMs of entry.epochs) set.add(projectEpochToDate(epochMs, eventTz, ctx.projectedDates));
+        for (const pdt of entry.floating) {
+          // floating ตีความใน eventTz = tz ที่ฉาย → วันของ zoned เท่าการฉายผ่าน Instant (security-v1.2.1 L3)
+          set.add(pdt.toZonedDateTime(eventTz, { disambiguation: 'compatible' }).toPlainDate().toString());
+        }
+        dateFromDateTime = set;
+      }
+      allDayDateCache.set(key, dateFromDateTime);
+    }
+    return { dates: entry.dates, epochs: entry.epochs, floatingEpochs: EMPTY_EPOCHS, dateFromDateTime };
+  };
 
   // เฟส 3: แปลง VEVENT ทั้งหมด (รวมขยาย RRULE ใต้เพดาน maxItems)
   const skipped: IcsSkipCounts = {
@@ -1488,7 +1713,7 @@ export function parseIcsToBusy(raw: string, options: ParseIcsOptions): ParseIcsR
 
   for (const ev of rawEvents) {
     const remaining = maxItems - items.length;
-    const outcome = processRawEvent(ev, ctx, overridesByUid, remaining);
+    const outcome = processRawEvent(ev, ctx, overridesFor, remaining);
     if (outcome.status === 'too_large') {
       return { ok: false, error: 'TOO_LARGE', limit: 'events', max: maxItems };
     }

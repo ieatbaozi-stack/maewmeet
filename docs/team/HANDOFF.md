@@ -1,11 +1,11 @@
 # HANDOFF — สถานะล่าสุดสำหรับเครื่องมือใดก็ได้ที่เพิ่งเปิด repo
 
-> อัปเดต: 2026-11-29 (เวลาไทย) โดย secretary (Claude Code) · ตรวจจาก `origin/main` `4dea5fb`, `git log`, `git tag`, `docs/reports/`
+> อัปเดต: 2026-11-29 (เวลาไทย) โดย secretary (Claude Code) · ตรวจจาก `main` `789616f`, `git log`, `git tag`, `git branch -a`, `docs/reports/`
 > **กติกา:** อัปเดตไฟล์นี้พร้อม PR งานหลัก · เมื่อ boss รัน `scripts/release.ts <ver>` สคริปต์จะขยับเลขรุ่นในไฟล์นี้ให้อัตโนมัติ (ไม่ต้องเปิด PR เอกสารตามหลัง release หรือ PR จด `/api/health`)
 
 ## 1. Production
 - เวอร์ชันล่าสุดที่ออกแล้ว: **v1.2.0** (tag → `0c96d98`) (ปรับเลขรุ่นอัตโนมัติโดย `scripts/release.ts` · ดูประวัติและ tag จริงใน `CHANGELOG.md` และ `git tag`)
-- รุ่นที่ยืนยันบน prod ล่าสุด: **v1.1.1** (tag `v1.1.1` → `7f4c853`, 2026-11-25) — boss ยืนยัน `/api/health = 1.1.1` และผู้ใช้จริงใช้งานปกติ · **v1.2.0 รอ boss ยืนยัน**
+- รุ่นที่ยืนยันบน prod ล่าสุด: **v1.2.0** — boss ยืนยัน `/api/health = 1.2.0` และทดสอบ v1.2.0 บนเครื่องจริงแล้ว (2026-11-29) · รุ่นก่อนหน้าที่ยืนยันแล้ว: v1.1.1 (tag `v1.1.1` → `7f4c853`, 2026-11-25)
 - `/api/health` บน prod: `.github/workflows/keepalive.yml` ตรวจอัตโนมัติทุก 12 ชม. — ไม่ต้องเปิด PR แยกเพื่อจดผลอีก (boss อนุมัติ 2026-11-25)
 - โหมด: **maintenance mode** (ดู `docs/NEXT_PHASE.md`) · งานที่ทำคือแก้บั๊ก/security และงานที่ boss เห็นชอบแล้ว
 
@@ -27,11 +27,14 @@
 | #54 | `feat/v1.2-ics-rrule`: ICS RRULE/EXDATE/RECURRENCE-ID, END:VCALENDAR, actor-first large-body guard & streamlined release flow (v1.2.0) | MERGED (`cc30571`, 2026-11-25 05:43 เวลาไทย) |
 | #55 | `feat/v1.2-ics-rrule`: cap MONTHLY COUNT CPU DoS (security M1) + รายงาน qa/security v1.2 | MERGED (`9273af1`, 2026-11-25 16:35 เวลาไทย) · security re-check M1 PASS (`372839c`) |
 | #56 | `chore/antigravity-agent-wrappers`: Antigravity thin wrappers (`.agents/`) + Gemini 4 model routing | MERGED (`4dea5fb`, 2026-11-26 00:42 เวลาไทย) · ไม่แตะ `.claude/` |
+| #57 | `docs/sync-v1.2.0`: ซิงก์เอกสารหลัง v1.2.0 | MERGED (`bd290ca`) |
+| #58 | `fix/e2e-month-boundary`: แก้ e2e `pickFormDate` ข้ามเดือน (ชนปุ่ม `cal-next`) | MERGED (`789616f`) · CI main เขียวที่ `789616f` (รายงานจาก main) |
+| — | `fix/v1.2.1-cleanup`: เก็บงานค้างหลัง v1.2.0 ([V1_2_1_CONTRACT.md](../contracts/V1_2_1_CONTRACT.md)) | **PR กำลังเปิด → รอ boss merge** (HEAD `da02b94`) · qa รอบ 2 **ผ่าน** (`3f9e5d2`) · security รอบ 3 **ผ่านแบบมีข้อสังเกต** (`da02b94`; ปิด 🟡 M1 และ 🟢 L3 · เหลือ 🟢 L2 ตัดสินแล้ว ไม่ทำ) |
 
 - **release commit `0c96d98` `chore(release): v1.2.0`** (2026-11-25 21:31 +0700) → tag `v1.2.0` ชี้ที่ `0c96d98` (ไม่มี PR แยก)
 - **งานค้างหลักยึด `docs/team/PROGRESS.md` ส่วน "เหลือ"** (ถ้าขัดกันให้ยึด PROGRESS)
-- **ไม่มี PR เปิดค้าง** (ตรวจ 2026-11-29)
-- **ล้าง branch เก่าแล้ว (2026-11-25):** ลบ local 53 + remote 53 branch ที่ merge เข้า `main` แล้ว (ไม่แตะ `main` และ `docs/public-scan` ที่ยังไม่ merge)
+- **ล้าง branch เก่าแล้ว (2026-11-25):** ลบ local 53 + remote 53 branch ที่ merge เข้า `main` แล้ว
+- **ลบ branch ที่ merge แล้วเพิ่ม (2026-11-29):** `docs/sync-v1.2.0`, `fix/e2e-month-boundary`, `chore/antigravity-agent-wrappers`, `feat/v1.2-ics-rrule` (local+origin) และ `docs/public-scan` (local · รายงาน `security-public-scan.md` อยู่บน main อยู่แล้ว ไม่มีอะไรเข้า PR นี้) · origin เหลือแค่ `main`
 
 ## 3. สถานะรายการ R18 / หลัง 1.0 (ตรวจกับ git)
 | ข้อ | งาน | สถานะ |
@@ -40,16 +43,20 @@
 | 2 | G2 Lighthouse มือถือ | qa วัดบน local prod build ผ่านทั้ง 3 หน้า (`qa-r18.md`, calendar 87) · preview จริงติด SSO |
 | 3 | V2 qa + V3 security + ops release docs | qa `qa-r18.md` ผ่านแบบมีข้อสังเกต · security `security-v1.md` ผ่าน (`3c7d8c2`) ✔ |
 | 4 | migration 0007 (`appointment_share_link` + `appointment_guest`) | อยู่บน main ✔ · boss รันแล้วทั้ง preview (2026-11-22) และ prod (2026-11-23 ก่อน merge #42) ✔ |
-| 5 | PR #42–#56 + tag `v1.0.0`, `v1.0.1`, `v1.1.0`, `v1.1.1`, `v1.2.0` | เสร็จครบตาม git ✔ |
+| 5 | PR #42–#58 + tag `v1.0.0`, `v1.0.1`, `v1.1.0`, `v1.1.1`, `v1.2.0` | เสร็จครบตาม git ✔ |
 | 6 | นำเข้าไฟล์ .ics (v1.1.0 + patch v1.1.1 · ไม่มี migration) | ออกรุ่นแล้ว (PR #49 `v1.1.0` · PR #52 `v1.1.1`) ✔ · boss ยืนยัน `/api/health` + `.ics` จริงบน prod ที่ v1.1.0 แล้ว ✔ |
-| 7 | `.ics` RRULE/EXDATE/RECURRENCE-ID + `END:VCALENDAR` (v1.2.0 · ไม่มี migration) | ออกรุ่นแล้ว (PR #54 + #55 · release `0c96d98` · tag `v1.2.0`) ✔ · qa `qa-v1.2.md` · security `security-v1.2.md` (รอบ 2 PASS) ✔ · prod ยังรอ boss ยืนยัน |
+| 7 | `.ics` RRULE/EXDATE/RECURRENCE-ID + `END:VCALENDAR` (v1.2.0 · ไม่มี migration) | ออกรุ่นแล้ว (PR #54 + #55 · release `0c96d98` · tag `v1.2.0`) ✔ · qa `qa-v1.2.md` · security `security-v1.2.md` (รอบ 2 PASS) ✔ · **prod ยืนยันแล้ว** (boss 2026-11-29) ✔ |
+| 8 | รอบ v1.2.1 เก็บงานค้าง (ICS เพดาน/tz · เทสต์ W1–W3 · เอกสาร) | **รอ boss merge** (branch `fix/v1.2.1-cleanup` · PR กำลังเปิด) · qa รอบ 2 **ผ่าน** (`3f9e5d2`) · security รอบ 3 **ผ่านแบบมีข้อสังเกต** (`da02b94`) · ยังไม่ merge · ยังไม่ release |
 
 ## 4. งานต้องให้ boss ทำเอง
-- ยืนยัน `/api/health = 1.2.0` บน prod แล้วแจ้ง main (ไม่ต้องเปิด PR จดผล)
+- ติดตั้ง **Node 24** และ **Python** บนเครื่อง (เทสต์ `tests/ops/health.test.ts` และ `tests/calendar/free-time.test.ts` ต้องใช้)
+- merge PR v1.2.1 หลัง qa + security ผ่าน (boss เป็นคนกด Merge)
+- รัน `npx tsx scripts/release.ts 1.2.1` แล้ว `git push origin main` และ `git push origin v1.2.1` (ครบทั้งสองคำสั่ง)
 
 ## 5. รอบปัจจุบัน
-- **ไม่มีรอบเปิด** (maintenance mode) · ไม่มี PR เปิดค้าง (ตรวจ 2026-11-29) · งานถัดไปเกิดจากบั๊ก/security หรือที่ boss เห็นชอบแล้วเท่านั้น
-- **บทเรียนที่ยึดใช้:** PR จาก Antigravity ต้องตรวจว่าไม่ค้าง Draft ก่อนให้ boss merge · บน Windows รอ CI บน `main` เขียวแล้วค่อยออกรุ่นด้วย `--skip-gates` · หลังรัน `scripts/release.ts` ต้อง `git push origin main` และ `git push origin vX.Y.Z` ครบทั้งสองคำสั่ง · ไม่เปิด PR เอกสารตามหลัง release และไม่เปิด PR จด `/api/health`
+- **รอบ v1.2.1 รอ boss merge** — contract [V1_2_1_CONTRACT.md](../contracts/V1_2_1_CONTRACT.md) (boss เห็นชอบ 2026-11-29) · branch `fix/v1.2.1-cleanup` (HEAD `da02b94`) · ผู้ตรวจอิสระ: qa `qa-v1.2.1.md` รอบ 2 **ผ่าน** (`3f9e5d2`) · security `security-v1.2.1.md` รอบ 3 **ผ่านแบบมีข้อสังเกต** (`da02b94`; รอบ 1 FAIL 🟡 M1 → แก้ `b752fc3` · 🟢 L3 → แก้ `72ca16e`) · PR กำลังเปิด · ยังไม่ merge · ยังไม่ออกรุ่น
+- งานถัดไปนอกรอบนี้เกิดจากบั๊ก/security หรือที่ boss เห็นชอบแล้วเท่านั้น
+- **บทเรียนที่ยึดใช้:** PR จาก Antigravity ต้องตรวจว่าไม่ค้าง Draft ก่อนให้ boss merge · บน Windows รอ CI บน `main` เขียวแล้วค่อยออกรุ่น (ไม่ใช้ `--skip-gates` ถ้าไม่จำเป็น) · หลังรัน `scripts/release.ts` ต้อง `git push origin main` และ `git push origin vX.Y.Z` ครบทั้งสองคำสั่ง · ไม่เปิด PR เอกสารตามหลัง release และไม่เปิด PR จด `/api/health`
 
 ## 6. วิธีเริ่มงานถัดไป
 - **Claude Code:** อ่าน `CLAUDE.md` → `docs/team/TEAM.md` → `docs/team/PROCESS.md` → contract ของรอบ → ไฟล์นี้
