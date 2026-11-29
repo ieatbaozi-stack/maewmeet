@@ -1397,19 +1397,29 @@ describe('v1.2.1 security L3 — ฉายวัน EXDATE ของ master ท�
       'END:VEVENT',
     ].join('\r\n');
 
-  it('isoDateFromEpochDay ตรงกับ Temporal ทุกวัน 1899-12-01 … 2201-01-31 (ครอบช่วงปีที่ ICS รับ ± ขอบ)', () => {
+  it('isoDateFromEpochDay ตรงกับ oracle อิสระทุกวัน 1899-12-01 … 2201-01-31 (ครอบช่วงปีที่ ICS รับ ± ขอบ)', () => {
     const epoch = Temporal.PlainDate.from('1970-01-01');
-    const end = Temporal.PlainDate.from('2201-01-31');
-    let d = Temporal.PlainDate.from('1899-12-01');
+    const DAY_MS = 86_400_000;
+    // oracle ทุกวัน: Date ของ JS ใช้ปฏิทิน proleptic Gregorian UTC (ECMA-262 §21.4.1) — เร็วพอให้ไล่ครบทุกวัน
+    const first = Date.UTC(1899, 11, 1) / DAY_MS;
+    const last = Date.UTC(2201, 0, 31) / DAY_MS;
     let n = 0;
     let mismatches = 0;
-    while (Temporal.PlainDate.compare(d, end) <= 0) {
-      if (isoDateFromEpochDay(d.since(epoch, { largestUnit: 'day' }).days) !== d.toString()) mismatches++;
-      d = d.add({ days: 1 });
+    for (let epochDay = first; epochDay <= last; epochDay++) {
+      if (isoDateFromEpochDay(epochDay) !== new Date(epochDay * DAY_MS).toISOString().slice(0, 10)) mismatches++;
       n++;
     }
     expect(n).toBe(110_000);
     expect(mismatches).toBe(0);
+    // oracle ที่สอง (Temporal) แบบสุ่มตัวอย่างทุก 997 วัน + ขอบช่วง
+    let temporalChecked = 0;
+    for (let epochDay = first; epochDay <= last; epochDay += 997) {
+      expect(isoDateFromEpochDay(epochDay)).toBe(epoch.add({ days: epochDay }).toString());
+      temporalChecked++;
+    }
+    expect(isoDateFromEpochDay(first)).toBe('1899-12-01');
+    expect(isoDateFromEpochDay(last)).toBe('2201-01-31');
+    expect(temporalChecked).toBeGreaterThan(100);
     // ขอบ epoch · ปีอธิกสุรทิน (2000 หาร 400 ลงตัว) · ปีศตวรรษที่ไม่อธิก (1900, 2100)
     const day = (iso: string) => Temporal.PlainDate.from(iso).since(epoch, { largestUnit: 'day' }).days;
     expect(isoDateFromEpochDay(0)).toBe('1970-01-01');
@@ -1417,6 +1427,9 @@ describe('v1.2.1 security L3 — ฉายวัน EXDATE ของ master ท�
     expect(isoDateFromEpochDay(day('2000-02-28') + 1)).toBe('2000-02-29');
     expect(isoDateFromEpochDay(day('2100-02-28') + 1)).toBe('2100-03-01');
     expect(isoDateFromEpochDay(day('1900-02-28') + 1)).toBe('1900-03-01');
+    expect(isoDateFromEpochDay(day('2200-02-28') + 1)).toBe('2200-03-01');
+    expect(isoDateFromEpochDay(day('2028-02-28') + 1)).toBe('2028-02-29');
+    expect(isoDateFromEpochDay(day('2199-12-31') + 1)).toBe('2200-01-01');
   });
 
   it('EXDATE TZID = defaultTz / floating บน master ทั้งวัน (เส้นทางเร็ว) และ Z / TZID อื่น ข้ามเที่ยงคืน + ค่าซ้ำข้าม master', () => {
