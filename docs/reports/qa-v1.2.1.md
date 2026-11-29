@@ -4,7 +4,7 @@
 > ไม่มี UI เปลี่ยน → ไม่ถ่ายภาพหน้าจอ · ไม่รัน e2e ในเครื่อง (CI รัน)
 
 ## Verdict: ผ่านแบบมีข้อสังเกต
-พบ 1 เรื่องความเป็นส่วนตัว (D3 เผยอีเมลเต็ม) — **แก้แล้วใน `a265c40`** · ที่เหลือเป็น 🟡/🟢 ไม่บล็อก
+พบ 1 เรื่องความเป็นส่วนตัว (D3 เผยอีเมลเต็ม) — **แก้แล้วใน `a265c40` (ต่อมาถูกตัดออกจากประวัติพร้อม `a4e5d47` — ดู "ตรวจซ้ำรอบ 2")** · ที่เหลือเป็น 🟡/🟢 ไม่บล็อก
 
 ## ข้อพบ
 - 🔴 **Blocker:** ไม่มี (หลังแก้ข้อ 1)
@@ -48,4 +48,24 @@
 - e2e Playwright, CI Linux (ยืนยัน `tsx/cli` และ `vitest.config.ts` บน Linux จากโค้ด ไม่ได้รันจริง) · checkout แบบ CRLF จริงของ `config-hygiene` · Node 24 / Python
 
 ## ผู้ทำ/ผู้ตรวจ
-ตรวจ `git diff 789616f..HEAD` ครบ (11 commit + `a265c40` ของ qa) · ไม่แตะ `security-v1.2.1.md`
+ตรวจ `git diff 789616f..HEAD` ครบ (11 commit + `a265c40` ของ qa (รอบแรก · ตัดออกจากประวัติแล้ว)) · ไม่แตะ `security-v1.2.1.md`
+
+## ตรวจซ้ำรอบ 2 (HEAD `72ca16e` · 2026-11-29)
+**Verdict: ผ่าน** (ไม่มี 🔴/🟡 ใหม่)
+
+**สถานะ hash เดิม:** `a4e5d47` (นำเข้า security-public-scan) และ `a265c40` (qa คืนการปกปิดอีเมล) ถูกตัดออกจากประวัติ branch พร้อมกันก่อน push · hash ในส่วนบนของรายงานนี้ที่อ้าง `a265c40`/`a4e5d47` จึงเป็นประวัติ ไม่มีบน branch ปัจจุบัน (เหลือเป็น object ค้างในเครื่องเท่านั้น) · รายงานฉบับนี้ที่ commit อยู่บน branch ตอนนี้คือ `f2be676` · ไฟล์ `security-public-scan.md` = เท่า `main` (ปกปิดอีเมล) ตามเดิม · `git log -p 789616f..HEAD | grep -c` ตามอีเมลส่วนตัวเต็ม = **0**
+
+**ตรวจโค้ด**
+- `b752fc3` (M1): เฟส 2 parse RECURRENCE-ID ครั้งเดียวต่อ VEVENT แยก DATE / Z-TZID epoch / floating · เฟส 3 ตีความใหม่เฉพาะ floating ต่อ (eventTz, UID) แคชไว้ · master all-day ฉายวันครั้งเดียวต่อ UID · งบ `MAX_TOTAL_OVERRIDE_RESOLUTIONS = 2_000` จองก่อนทำงาน เกิน → `too_large` (fail-closed) · ตรรกะเทียบ exclusion ของ timed master เพิ่ม `floatingEpochs` ถูกต้อง · all-day ที่เทียบ floating ผ่าน `dateFromDateTime` (ครอบแล้ว) · ไม่พบ edge ที่ถอยหลัง
+- `72ca16e` (L3): เส้นทางเร็วอ่านวันจาก `zoned` เมื่อ `eventTz === projectTz` (instant+tz เดียวกัน ผลเท่าเดิม รวม DST gap) · tz อื่นใช้ `withTimeZone` + `isoDateFromEpochDay` (เลขจำนวนเต็ม) + แคชต่อไฟล์ · offset ของ tzdb เป็นวินาทีเต็ม → floor ถูกต้อง
+- เทสต์ใหม่จับบั๊กจริง: โจมตี 200×300 tz → TOO_LARGE เร็ว · Z/TZID/DATE × 300 tz ไม่กินงบ · ขอบงบ 10 vs 11 tz · floating แยกตาม eventTz · L3: `isoDateFromEpochDay` เทียบ Temporal ทุกวัน 1899-12 ถึง 2201-01 · ข้ามเที่ยงคืน/ข้ามปี/29 ก.พ./Pacific/Apia 2011-12-30
+
+**คำสั่งที่รันเอง + ผลจริง**
+- `npx tsc --noEmit` → ผ่าน (exit 0, ไม่มี error)
+- `npx eslint .` → ผ่าน (ไม่มี output)
+- `npm run build` → ผ่าน
+- `npx vitest run` ทั้งชุด 1 รอบ → 191 ไฟล์ผ่าน / 2 ล้ม · 6739 ผ่าน / 2 ล้ม / 19 skipped (162 วินาที) · 2 ล้มตามคาด ไม่เกี่ยวโค้ดรอบนี้: `tests/ops/health.test.ts` (Node v26.13.0 ไม่ใช่ v24) และ `tests/calendar/free-time.test.ts` oracle.py (ไม่มี Python/zoneinfo ในเครื่อง) · ไม่มี timeout/EPERM ล้ม
+
+**เอกสาร:** hash ที่อ้างใน PROGRESS / HANDOFF / ADR 0017 / security-v1.2.1.md มีอยู่จริงทั้งหมด (`git cat-file`) · CHANGELOG Unreleased ตรงงานจริง (ไม่อ้าง hash) · เฉพาะ security-v1.2.1.md ยังกล่าวถึง `a4e5d47`/`a265c40` ในฐานะประวัติรอบ 1 (ตั้งใจ ไม่แตะ)
+
+**ตรวจไม่ได้:** CI Linux/e2e · Node 24 · Python oracle
