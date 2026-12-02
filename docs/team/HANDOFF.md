@@ -1,10 +1,11 @@
 # HANDOFF — สถานะล่าสุดสำหรับเครื่องมือใดก็ได้ที่เพิ่งเปิด repo
 
-> อัปเดต: 2026-11-29 (เวลาไทย) โดย secretary (Claude Code) · ตรวจจาก `main` `789616f`, `git log`, `git tag`, `git branch -a`, `docs/reports/`
+> อัปเดต: 2026-12-02 (เวลาไทย) โดย secretary (Antigravity · Claude Opus 5.5) · ตรวจจาก `main` `66cfc4c`, `git log`, `git tag`, `gh pr list`, `gh run list`
+> **งานถัดไป (ยังไม่เริ่ม):** ลื่นขึ้น/เร็วขึ้น — ดู [NEXT_PERF_BACKLOG.md](NEXT_PERF_BACKLOG.md) · ก่อนเริ่มให้เปลี่ยน repo เป็น Public และเปิด Dependabot security updates คืน (§4)
 > **กติกา:** อัปเดตไฟล์นี้พร้อม PR งานหลัก · เมื่อ boss รัน `scripts/release.ts <ver>` สคริปต์จะขยับเลขรุ่นในไฟล์นี้ให้อัตโนมัติ (ไม่ต้องเปิด PR เอกสารตามหลัง release หรือ PR จด `/api/health`)
 
 ## 1. Production
-- เวอร์ชันล่าสุดที่ออกแล้ว: **v1.2.1** (tag → `0c96d98`) (ปรับเลขรุ่นอัตโนมัติโดย `scripts/release.ts` · ดูประวัติและ tag จริงใน `CHANGELOG.md` และ `git tag`)
+- เวอร์ชันล่าสุดที่ออกแล้ว: **v1.2.1** (tag → `245e415`, 2026-11-30 · CI `main` เขียวที่ `245e415`) (ปรับเลขรุ่นอัตโนมัติโดย `scripts/release.ts` · ดูประวัติและ tag จริงใน `CHANGELOG.md` และ `git tag`)
 - รุ่นที่ยืนยันบน prod ล่าสุด: **v1.2.0** — boss ยืนยัน `/api/health = 1.2.0` และทดสอบ v1.2.0 บนเครื่องจริงแล้ว (2026-11-29) · รุ่นก่อนหน้าที่ยืนยันแล้ว: v1.1.1 (tag `v1.1.1` → `7f4c853`, 2026-11-25)
 - `/api/health` บน prod: `.github/workflows/keepalive.yml` ตรวจอัตโนมัติทุก 12 ชม. — ไม่ต้องเปิด PR แยกเพื่อจดผลอีก (boss อนุมัติ 2026-11-25)
 - โหมด: **maintenance mode** (ดู `docs/NEXT_PHASE.md`) · งานที่ทำคือแก้บั๊ก/security และงานที่ boss เห็นชอบแล้ว
@@ -29,7 +30,8 @@
 | #56 | `chore/antigravity-agent-wrappers`: Antigravity thin wrappers (`.agents/`) + Gemini 4 model routing | MERGED (`4dea5fb`, 2026-11-26 00:42 เวลาไทย) · ไม่แตะ `.claude/` |
 | #57 | `docs/sync-v1.2.0`: ซิงก์เอกสารหลัง v1.2.0 | MERGED (`bd290ca`) |
 | #58 | `fix/e2e-month-boundary`: แก้ e2e `pickFormDate` ข้ามเดือน (ชนปุ่ม `cal-next`) | MERGED (`789616f`) · CI main เขียวที่ `789616f` (รายงานจาก main) |
-| — | `fix/v1.2.1-cleanup`: เก็บงานค้างหลัง v1.2.0 ([V1_2_1_CONTRACT.md](../contracts/V1_2_1_CONTRACT.md)) | **PR กำลังเปิด → รอ boss merge** (HEAD `da02b94`) · qa รอบ 2 **ผ่าน** (`3f9e5d2`) · security รอบ 3 **ผ่านแบบมีข้อสังเกต** (`da02b94`; ปิด 🟡 M1 และ 🟢 L3 · เหลือ 🟢 L2 ตัดสินแล้ว ไม่ทำ) |
+| #59 | `fix/v1.2.1-cleanup`: เก็บงานค้างหลัง v1.2.0 ([V1_2_1_CONTRACT.md](../contracts/V1_2_1_CONTRACT.md)) | MERGED (`f22ade2`) → release `245e415` → tag `v1.2.1` · qa รอบ 2 ผ่าน · security รอบ 3 ผ่านแบบมีข้อสังเกต (L2 ตัดสินแล้ว ไม่ทำ) |
+| #60 | Dependabot: `cross-spawn` 7.0.6 → 7.1.2 (dev) | MERGED (`66cfc4c`, 2026-12-01) · CI ฝั่ง PR เขียว · CI `main` run `46740891408` แดงจาก **เทสต์ไม่นิ่ง** `tests/e2e/r6e-loading.spec.ts:155` (379 ms < 385 ms) ไม่เกี่ยวกับ dependency — boss ตัดสินไม่รันซ้ำ (ประหยัดนาที) แก้ในรอบถัดไป |
 
 - **release commit `0c96d98` `chore(release): v1.2.0`** (2026-11-25 21:31 +0700) → tag `v1.2.0` ชี้ที่ `0c96d98` (ไม่มี PR แยก)
 - **งานค้างหลักยึด `docs/team/PROGRESS.md` ส่วน "เหลือ"** (ถ้าขัดกันให้ยึด PROGRESS)
@@ -43,19 +45,21 @@
 | 2 | G2 Lighthouse มือถือ | qa วัดบน local prod build ผ่านทั้ง 3 หน้า (`qa-r18.md`, calendar 87) · preview จริงติด SSO |
 | 3 | V2 qa + V3 security + ops release docs | qa `qa-r18.md` ผ่านแบบมีข้อสังเกต · security `security-v1.md` ผ่าน (`3c7d8c2`) ✔ |
 | 4 | migration 0007 (`appointment_share_link` + `appointment_guest`) | อยู่บน main ✔ · boss รันแล้วทั้ง preview (2026-11-22) และ prod (2026-11-23 ก่อน merge #42) ✔ |
-| 5 | PR #42–#58 + tag `v1.0.0`, `v1.0.1`, `v1.1.0`, `v1.1.1`, `v1.2.0` | เสร็จครบตาม git ✔ |
+| 5 | PR #42–#60 + tag `v1.0.0`, `v1.0.1`, `v1.1.0`, `v1.1.1`, `v1.2.0`, `v1.2.1` | เสร็จครบตาม git ✔ |
 | 6 | นำเข้าไฟล์ .ics (v1.1.0 + patch v1.1.1 · ไม่มี migration) | ออกรุ่นแล้ว (PR #49 `v1.1.0` · PR #52 `v1.1.1`) ✔ · boss ยืนยัน `/api/health` + `.ics` จริงบน prod ที่ v1.1.0 แล้ว ✔ |
 | 7 | `.ics` RRULE/EXDATE/RECURRENCE-ID + `END:VCALENDAR` (v1.2.0 · ไม่มี migration) | ออกรุ่นแล้ว (PR #54 + #55 · release `0c96d98` · tag `v1.2.0`) ✔ · qa `qa-v1.2.md` · security `security-v1.2.md` (รอบ 2 PASS) ✔ · **prod ยืนยันแล้ว** (boss 2026-11-29) ✔ |
-| 8 | รอบ v1.2.1 เก็บงานค้าง (ICS เพดาน/tz · เทสต์ W1–W3 · เอกสาร) | **รอ boss merge** (branch `fix/v1.2.1-cleanup` · PR กำลังเปิด) · qa รอบ 2 **ผ่าน** (`3f9e5d2`) · security รอบ 3 **ผ่านแบบมีข้อสังเกต** (`da02b94`) · ยังไม่ merge · ยังไม่ release |
+| 8 | รอบ v1.2.1 เก็บงานค้าง (ICS เพดาน/tz · เทสต์ W1–W3 · เอกสาร) | ออกรุ่นแล้ว (PR #59 · release `245e415` · tag `v1.2.1`) ✔ · `/api/health = 1.2.1` บน prod ยังไม่ได้ยืนยันในเอกสารนี้ (keepalive ตรวจสุขภาพอัตโนมัติ) |
 
 ## 4. งานต้องให้ boss ทำเอง
 - ติดตั้ง **Node 24** และ **Python** บนเครื่อง (เทสต์ `tests/ops/health.test.ts` และ `tests/calendar/free-time.test.ts` ต้องใช้)
-- merge PR v1.2.1 หลัง qa + security ผ่าน (boss เป็นคนกด Merge)
-- รัน `npx tsx scripts/release.ts 1.2.1` แล้ว `git push origin main` และ `git push origin v1.2.1` (ครบทั้งสองคำสั่ง)
+- **ตอนนี้ repo เป็น private** เพื่อพักโปรเจกต์ · **Dependabot security updates ปิดแล้ว** (2026-12-02 · `automated-security-fixes` = `enabled: false`) เพื่อไม่ให้ PR อัตโนมัติกินนาที CI · alert Dependabot ที่เปิดอยู่ 3 รายการ (minimatch ×2 = dev/eslint · ws = ผ่าน libSQL client) ประเมินว่าเสี่ยงต่ำ
+- **ก่อนกลับมาทำงานต่อ:** Settings → Change visibility → **Public** แล้ว Settings → Advanced Security → **Dependabot security updates → Enable**
+- workflow `ci` และ `keepalive` ยังเปิดอยู่ทั้งคู่ (keepalive ใช้ ~60 นาที/เดือน · `ci` รันเฉพาะเมื่อมี PR หรือ push `main`)
 
 ## 5. รอบปัจจุบัน
-- **รอบ v1.2.1 รอ boss merge** — contract [V1_2_1_CONTRACT.md](../contracts/V1_2_1_CONTRACT.md) (boss เห็นชอบ 2026-11-29) · branch `fix/v1.2.1-cleanup` (HEAD `da02b94`) · ผู้ตรวจอิสระ: qa `qa-v1.2.1.md` รอบ 2 **ผ่าน** (`3f9e5d2`) · security `security-v1.2.1.md` รอบ 3 **ผ่านแบบมีข้อสังเกต** (`da02b94`; รอบ 1 FAIL 🟡 M1 → แก้ `b752fc3` · 🟢 L3 → แก้ `72ca16e`) · PR กำลังเปิด · ยังไม่ merge · ยังไม่ออกรุ่น
-- งานถัดไปนอกรอบนี้เกิดจากบั๊ก/security หรือที่ boss เห็นชอบแล้วเท่านั้น
+- **ไม่มีรอบที่กำลังทำ** — โปรเจกต์พักอยู่ (maintenance mode) · v1.2.1 ออกแล้ว
+- **งานถัดไปที่ boss จดไว้:** ลื่นขึ้น/เร็วขึ้นทั้งหน้าบ้านและหลังบ้าน โดยความถูกต้องและความปลอดภัยเท่าเดิม → [NEXT_PERF_BACKLOG.md](NEXT_PERF_BACKLOG.md) (ยังไม่มี contract · มีรายการที่ต้องให้ boss ตัดสิน §4 ของไฟล์นั้น) · รวมแก้เทสต์ไม่นิ่ง `r6e-loading.spec.ts:155` ไว้ในรอบเดียวกัน
+- งานอื่นนอกจากนี้เกิดจากบั๊ก/security หรือที่ boss เห็นชอบแล้วเท่านั้น
 - **บทเรียนที่ยึดใช้:** PR จาก Antigravity ต้องตรวจว่าไม่ค้าง Draft ก่อนให้ boss merge · บน Windows รอ CI บน `main` เขียวแล้วค่อยออกรุ่น (ไม่ใช้ `--skip-gates` ถ้าไม่จำเป็น) · หลังรัน `scripts/release.ts` ต้อง `git push origin main` และ `git push origin vX.Y.Z` ครบทั้งสองคำสั่ง · ไม่เปิด PR เอกสารตามหลัง release และไม่เปิด PR จด `/api/health`
 
 ## 6. วิธีเริ่มงานถัดไป
