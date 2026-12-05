@@ -1,7 +1,7 @@
 # HANDOFF — สถานะล่าสุดสำหรับเครื่องมือใดก็ได้ที่เพิ่งเปิด repo
 
-> อัปเดต: 2026-12-02 (เวลาไทย) โดย secretary (Antigravity · Claude Opus 5.5) · ตรวจจาก `main` `66cfc4c`, `git log`, `git tag`, `gh pr list`, `gh run list`
-> **งานถัดไป (ยังไม่เริ่ม):** ลื่นขึ้น/เร็วขึ้น — ดู [NEXT_PERF_BACKLOG.md](NEXT_PERF_BACKLOG.md) · ก่อนเริ่มให้เปลี่ยน repo เป็น Public และเปิด Dependabot security updates คืน (§4)
+> อัปเดต: 2026-12-06 (เวลาไทย) โดย secretary (Claude Code · Claude Haiku 5.5) · ตรวจจาก `main` `66cfc4c`, `git log`, `git tag`, `gh pr list`, `gh run list`
+> **งานถัดไป (ยังไม่เริ่ม):** ลื่นขึ้น/เร็วขึ้น — ใบหลัก [GitHub Issue #67](https://github.com/ieatbaozi-stack/maewmeet/issues/67) · หน้าชี้ทาง [NEXT_PERF_BACKLOG.md](NEXT_PERF_BACKLOG.md) · ก่อนเริ่มให้เปลี่ยน repo เป็น Public และเปิด Dependabot security updates คืน (§4)
 > **กติกา:** อัปเดตไฟล์นี้พร้อม PR งานหลัก · เมื่อ boss รัน `scripts/release.ts <ver>` สคริปต์จะขยับเลขรุ่นในไฟล์นี้ให้อัตโนมัติ (ไม่ต้องเปิด PR เอกสารตามหลัง release หรือ PR จด `/api/health`)
 
 ## 1. Production
@@ -33,6 +33,7 @@
 | #59 | `fix/v1.2.1-cleanup`: เก็บงานค้างหลัง v1.2.0 ([V1_2_1_CONTRACT.md](../contracts/V1_2_1_CONTRACT.md)) | MERGED (`f22ade2`) → release `245e415` → tag `v1.2.1` · qa รอบ 2 ผ่าน · security รอบ 3 ผ่านแบบมีข้อสังเกต (L2 ตัดสินแล้ว ไม่ทำ) |
 | #60 | Dependabot: `cross-spawn` 7.0.6 → 7.1.2 (dev) | MERGED (`66cfc4c`, 2026-12-01) · CI ฝั่ง PR เขียว · CI `main` run `46740891408` แดงจาก **เทสต์ไม่นิ่ง** `tests/e2e/r6e-loading.spec.ts:155` (379 ms < 385 ms) ไม่เกี่ยวกับ dependency — boss ตัดสินไม่รันซ้ำ (ประหยัดนาที) แก้ในรอบถัดไป |
 
+- **backlog รอบ Perf/UX ย้ายไปเป็น GitHub Issue #61–#67** (2026-12-06) · #67 = ใบหลัก · [NEXT_PERF_BACKLOG.md](NEXT_PERF_BACKLOG.md) เป็นหน้าชี้ทางเท่านั้น
 - **release commit `0c96d98` `chore(release): v1.2.0`** (2026-11-25 21:31 +0700) → tag `v1.2.0` ชี้ที่ `0c96d98` (ไม่มี PR แยก)
 - **งานค้างหลักยึด `docs/team/PROGRESS.md` ส่วน "เหลือ"** (ถ้าขัดกันให้ยึด PROGRESS)
 - **ล้าง branch เก่าแล้ว (2026-11-25):** ลบ local 53 + remote 53 branch ที่ merge เข้า `main` แล้ว
@@ -58,7 +59,7 @@
 
 ## 5. รอบปัจจุบัน
 - **ไม่มีรอบที่กำลังทำ** — โปรเจกต์พักอยู่ (maintenance mode) · v1.2.1 ออกแล้ว
-- **งานถัดไปที่ boss จดไว้:** ลื่นขึ้น/เร็วขึ้นทั้งหน้าบ้านและหลังบ้าน โดยความถูกต้องและความปลอดภัยเท่าเดิม → [NEXT_PERF_BACKLOG.md](NEXT_PERF_BACKLOG.md) (ยังไม่มี contract · มีรายการที่ต้องให้ boss ตัดสิน §4 ของไฟล์นั้น) · รวมแก้เทสต์ไม่นิ่ง `r6e-loading.spec.ts:155` ไว้ในรอบเดียวกัน
+- **งานถัดไปที่ boss จดไว้:** ลื่นขึ้น/เร็วขึ้นทั้งหน้าบ้านและหลังบ้าน โดยความถูกต้องและความปลอดภัยเท่าเดิม → **[GitHub Issue #67](https://github.com/ieatbaozi-stack/maewmeet/issues/67)** (ใบหลัก) · รายการย่อย #61–#66 · หน้าชี้ทาง [NEXT_PERF_BACKLOG.md](NEXT_PERF_BACKLOG.md) (ยังไม่มี contract · รายการที่ต้องให้ boss ตัดสินอยู่ที่ #66) · รวมแก้เทสต์ไม่นิ่ง `r6e-loading.spec.ts:155` (#64) ไว้ในรอบเดียวกัน
 - งานอื่นนอกจากนี้เกิดจากบั๊ก/security หรือที่ boss เห็นชอบแล้วเท่านั้น
 - **บทเรียนที่ยึดใช้:** PR จาก Antigravity ต้องตรวจว่าไม่ค้าง Draft ก่อนให้ boss merge · บน Windows รอ CI บน `main` เขียวแล้วค่อยออกรุ่น (ไม่ใช้ `--skip-gates` ถ้าไม่จำเป็น) · หลังรัน `scripts/release.ts` ต้อง `git push origin main` และ `git push origin vX.Y.Z` ครบทั้งสองคำสั่ง · ไม่เปิด PR เอกสารตามหลัง release และไม่เปิด PR จด `/api/health`
 
