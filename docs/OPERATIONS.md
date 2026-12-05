@@ -696,10 +696,13 @@ cron รายวัน (`/api/cron/daily`) ลบ `busy_block` ที่ `end_a
 | แพ็กเกจ | ช่องโหว่ | มาจาก | ถึงโค้ดที่รันบน production? | ที่ทำ |
 |---|---|---|---|---|
 | `esbuild` 0.18.20 | GHSA-67mh-4wv8-2f99 (moderate · เว็บใดก็ส่งคำขอถึง dev server ของ esbuild ได้) แก้ใน 0.25.0 | `drizzle-kit` → `@esbuild-kit/esm-loader` → `@esbuild-kit/core-utils` | **ไม่** — เครื่องมือ dev/migration เท่านั้น (ไม่ได้อยู่ใน bundle ของ Next) และช่องโหว่ต้องรัน esbuild serve | `overrides`: `@esbuild-kit/core-utils` → `esbuild` `0.25.12` (รุ่นเดียวกับที่ drizzle-kit ใช้อยู่แล้ว) · `drizzle-kit check` ผ่าน |
-| `minimatch` 10.2.6 | GHSA-g3hv-75wg-m249 (moderate · DoS) แก้ใน 11.0.1 | `eslint-config-next` → `typescript-eslint` → `@typescript-eslint/typescript-estree` | **ไม่** — lint ตอนพัฒนา/CI เท่านั้น | `overrides`: `@typescript-eslint/typescript-estree` → `minimatch` `11.0.1` (ตัวอื่นของ eslint ยังใช้ 3.1.5 ซึ่งไม่อยู่ในช่วงที่ได้รับผลกระทบ 7.0.0–11.0.0) · lint ผ่าน |
+| `minimatch` 10.2.6 → 11.0.10 | GHSA-g3hv-75wg-m249 (moderate · DoS) แก้ใน 11.0.1 · ต่อมา alert #7 (`>=11.0.0 <=11.0.6` แก้ 11.0.7) และ #8 (`>=7.4.0 <=11.0.7` แก้ 11.0.8) | `eslint-config-next` → `typescript-eslint` → `@typescript-eslint/typescript-estree` | **ไม่** — lint ตอนพัฒนา/CI เท่านั้น | `overrides`: `@typescript-eslint/typescript-estree` → `minimatch` `11.0.10` (อัปเดต 2026-12-06 · ตัวอื่นของ eslint ยังใช้ 3.1.5 ซึ่งอยู่นอกช่วง `>=7.0.0` ของทุก advisory) · lint ผ่าน |
+| `ws` 8.22.0 → 8.23.1 | Dependabot alert #9 (high · `>=8.0.0 <8.23.0` แก้ 8.23.0) | `@libsql/client` → `@libsql/hrana-client` → `@libsql/isomorphic-ws` | **ใช่ (runtime ผ่านไคลเอนต์ Turso)** — จึงแก้ทันที | ขยับใน `package-lock.json` เป็น 8.23.1 ด้วย `npm update ws` (ไม่ใช้ override) |
 | `picomatch` (ทุกรุ่น) | GHSA-fc5q-39xc-vjpf (**high** · ReDoS ผ่าน extglob ซ้ำ) **ยังไม่มีรุ่นที่แก้** (ตรวจซ้ำ 2026-11-20: ดูด้านล่าง) | `vite`/`vitest`/`tinyglobby`/`fdir` (เทสต์), `micromatch` → `fast-glob` → `@next/eslint-plugin-next` (lint), `@parcel/watcher` ← `next-intl` | **ไม่พบทางถึงคำขอผู้ใช้** — picomatch รับ "รูปแบบ glob" จากโค้ด/คอนฟิกของเรา ไม่เคยรับจากคำขอของผู้ใช้ · ส่วนใหญ่เป็น dev/test/lint · `@parcel/watcher` อยู่ใน dependencies ของ `next-intl` แต่ใช้เฝ้าไฟล์ตอน dev/extract เท่านั้น แอปเราไม่ได้เปิดใช้ | **ไม่แก้** (ไม่มีรุ่นแก้ · `npm audit fix --force` จะถอย vitest เป็น 3.1.4 ซึ่งผิดทาง) · ตรวจซ้ำเมื่อ picomatch ออกรุ่นแก้ แล้วเพิ่ม override |
 
 หมายเหตุ: `npm audit --omit=dev` ยังรายงาน picomatch เพราะ `@parcel/watcher` นับเป็น production dependency ของ `next-intl` ตามไฟล์ package แต่ไม่ถูกเรียกในเส้นทางคำขอ
+
+**นโยบาย 2026-12-06:** boss ปิด Dependabot security updates (ตัวเปิด PR อัตโนมัติ) ถาวร เปิดไว้แค่ alert · alert ใหม่ให้รวบไปทำตอนต้นรอบงานที่วางแผน ไม่เปิดรอบแยก
 
 **คำเตือน: ห้ามรัน `npm audit fix`** (แม้ไม่ใส่ `--force`) — dry-run แล้วจะถอย `vitest` เป็น 3.1.4 และ picomatch ก็ยังอยู่ · แก้ด้วย `overrides` ใน `package.json` เท่านั้น
 

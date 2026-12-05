@@ -7,6 +7,9 @@
 
 ## [Unreleased]
 
+### Security
+- ขยับ `ws` เป็น 8.23.1 (Dependabot #9 · high · runtime ผ่าน `@libsql/client`) และ override `minimatch` ของ lint เป็น 11.0.10 (Dependabot #7, #8 · dev เท่านั้น)
+
 ## [1.2.1] - 2026-11-30
 
 ### Fixed
