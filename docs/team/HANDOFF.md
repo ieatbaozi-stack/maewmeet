@@ -1,7 +1,7 @@
 # HANDOFF — สถานะล่าสุดสำหรับเครื่องมือใดก็ได้ที่เพิ่งเปิด repo
 
-> อัปเดต: 2026-12-06 (เวลาไทย) โดย secretary (Claude Code · Claude Haiku 5.5) · ตรวจจาก `main` `66cfc4c`, `git log`, `git tag`, `gh pr list`, `gh run list`
-> **งานถัดไป (ยังไม่เริ่ม):** ลื่นขึ้น/เร็วขึ้น — ใบหลัก [GitHub Issue #67](https://github.com/ieatbaozi-stack/maewmeet/issues/67) · หน้าชี้ทาง [NEXT_PERF_BACKLOG.md](NEXT_PERF_BACKLOG.md) · ก่อนเริ่มให้เปลี่ยน repo เป็น Public และเปิด Dependabot security updates คืน (§4)
+> อัปเดต: 2026-12-06 (เวลาไทย) โดย secretary (Claude Code · Claude Haiku 5.5) · ตรวจจาก `main` `ee6153f`, `git log`, `git tag`, `gh repo view`, `gh pr list`, `gh api …/automated-security-fixes`, `gh api …/dependabot/alerts`
+> **งานถัดไป (ยังไม่เริ่ม):** ลื่นขึ้น/เร็วขึ้น — ใบหลัก [GitHub Issue #67](https://github.com/ieatbaozi-stack/maewmeet/issues/67) · หน้าชี้ทาง [NEXT_PERF_BACKLOG.md](NEXT_PERF_BACKLOG.md) · repo เป็น **Public แล้ว** (2026-12-06) · **นโยบาย Dependabot: ปิด security updates ถาวร** (boss ตัดสิน · §4)
 > **กติกา:** อัปเดตไฟล์นี้พร้อม PR งานหลัก · เมื่อ boss รัน `scripts/release.ts <ver>` สคริปต์จะขยับเลขรุ่นในไฟล์นี้ให้อัตโนมัติ (ไม่ต้องเปิด PR เอกสารตามหลัง release หรือ PR จด `/api/health`)
 
 ## 1. Production
@@ -32,6 +32,8 @@
 | #58 | `fix/e2e-month-boundary`: แก้ e2e `pickFormDate` ข้ามเดือน (ชนปุ่ม `cal-next`) | MERGED (`789616f`) · CI main เขียวที่ `789616f` (รายงานจาก main) |
 | #59 | `fix/v1.2.1-cleanup`: เก็บงานค้างหลัง v1.2.0 ([V1_2_1_CONTRACT.md](../contracts/V1_2_1_CONTRACT.md)) | MERGED (`f22ade2`) → release `245e415` → tag `v1.2.1` · qa รอบ 2 ผ่าน · security รอบ 3 ผ่านแบบมีข้อสังเกต (L2 ตัดสินแล้ว ไม่ทำ) |
 | #60 | Dependabot: `cross-spawn` 7.0.6 → 7.1.2 (dev) | MERGED (`66cfc4c`, 2026-12-01) · CI ฝั่ง PR เขียว · CI `main` run `46740891408` แดงจาก **เทสต์ไม่นิ่ง** `tests/e2e/r6e-loading.spec.ts:155` (379 ms < 385 ms) ไม่เกี่ยวกับ dependency — boss ตัดสินไม่รันซ้ำ (ประหยัดนาที) แก้ในรอบถัดไป |
+| #68 | `docs/next-perf-backlog`: ย้าย backlog Perf/UX ไปเป็น Issue #61–#67 + sync PROGRESS/HANDOFF | MERGED (`ee6153f`, 2026-12-06) · branch `docs/next-perf-backlog` ลบแล้ว (local+origin) |
+| #69 | Dependabot: `ws` 8.22.0 → 8.23.1 | OPEN (ณ 2026-12-06) → **จะปิดทิ้ง** เพราะซ้ำกับ branch `fix/deps-ws-minimatch` (`58a80ea` · ws 8.23.1 + override minimatch 11.0.10) · ไม่ต้องตรวจ PR ของ bot |
 
 - **backlog รอบ Perf/UX ย้ายไปเป็น GitHub Issue #61–#67** (2026-12-06) · #67 = ใบหลัก · [NEXT_PERF_BACKLOG.md](NEXT_PERF_BACKLOG.md) เป็นหน้าชี้ทางเท่านั้น
 - **release commit `0c96d98` `chore(release): v1.2.0`** (2026-11-25 21:31 +0700) → tag `v1.2.0` ชี้ที่ `0c96d98` (ไม่มี PR แยก)
@@ -53,9 +55,12 @@
 
 ## 4. งานต้องให้ boss ทำเอง
 - ติดตั้ง **Node 24** และ **Python** บนเครื่อง (เทสต์ `tests/ops/health.test.ts` และ `tests/calendar/free-time.test.ts` ต้องใช้)
-- **ตอนนี้ repo เป็น private** เพื่อพักโปรเจกต์ · **Dependabot security updates ปิดแล้ว** (2026-12-02 · `automated-security-fixes` = `enabled: false`) เพื่อไม่ให้ PR อัตโนมัติกินนาที CI · alert Dependabot ที่เปิดอยู่ 3 รายการ (minimatch ×2 = dev/eslint · ws = ผ่าน libSQL client) ประเมินว่าเสี่ยงต่ำ
-- **ก่อนกลับมาทำงานต่อ:** Settings → Change visibility → **Public** แล้ว Settings → Advanced Security → **Dependabot security updates → Enable**
+- **repo เป็น Public แล้ว** (`gh repo view` = `PUBLIC`, 2026-12-06) — ไม่ต้องเปลี่ยน visibility อีก
+- **นโยบาย Dependabot (boss ตัดสิน 2026-12-06): ปิด security updates ถาวร** — `automated-security-fixes` = `enabled: false` · เหตุผล: PR อัตโนมัติรก repo และ boss ไม่อยากต้องคอยตรวจ · **ไม่ต้องเปิดคืน** · **Dependabot alerts ยังเปิดอยู่** (ไม่ได้ปิด)
+- **alert ค้าง 3 รายการ** (ตรวจ `gh api …/dependabot/alerts?state=open` 2026-12-06): ws #9 (high) · minimatch #7 (high) · minimatch #8 (medium) — แก้ใน branch `fix/deps-ws-minimatch` (`58a80ea`) รอ PR/merge ตามกติกา
+- **alert ใหม่ในอนาคต:** main รวบไปทำตอนต้นรอบงานที่วางแผน (ไม่เปิดรอบแยก) · ไม่ขอให้ boss ตรวจ PR ของ bot
 - workflow `ci` และ `keepalive` ยังเปิดอยู่ทั้งคู่ (keepalive ใช้ ~60 นาที/เดือน · `ci` รันเฉพาะเมื่อมี PR หรือ push `main`)
+- **CI `main` ที่แดงหลัง merge** มาจากเทสต์ไม่นิ่ง [#64](https://github.com/ieatbaozi-stack/maewmeet/issues/64) (`r6e-loading.spec.ts:155`) ไม่ใช่จาก dependency
 
 ## 5. รอบปัจจุบัน
 - **ไม่มีรอบที่กำลังทำ** — โปรเจกต์พักอยู่ (maintenance mode) · v1.2.1 ออกแล้ว
