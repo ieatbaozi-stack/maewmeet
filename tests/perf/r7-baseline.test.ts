@@ -267,6 +267,40 @@ const CEILINGS: Record<string, number> = {
   'SVC openGroupAvailability → load (เดือน · B-2)': 3, // R18 §S (ADR 0016 §5.3 [A]): +1 คิวรีนัดที่สมาชิกเป็นแขกตอบไป (listGuestGoingBusyInGroup) ขนานกับ going เดิม (ไม่เพิ่มรอบรอ) · รวมต้องใช้ UNION ALL ซึ่งขัดเกณฑ์ R6D
 };
 
+// ───────── เพดานจำนวนรอบ DB ที่ต้องรอต่อกัน (waves = critical path) · Perf/UX P1/P2: ค่าหลังรวม query เป็นรอบเดียว/คู่ขนาน (วัด 2026-12-07) · กันถอยหลัง ห้ามขึ้น ─────────
+// จำนวน query เหมือนกันแต่ waves มากขึ้น = ใครสักคนเปลี่ยนการอ่านขนานกลับเป็นต่อกัน (บน Turso ทุกรอบ = 1 network round-trip)
+const WAVE_CEILINGS: Record<string, number> = {
+  'PAGE /': 3,
+  'PAGE /calendar?v=month': 3,
+  'PAGE /calendar?v=free': 3,
+  'PAGE /calendar?v=day': 3,
+  'PAGE /calendar?v=mine': 3,
+  'PAGE /groups': 2,
+  'PAGE /groups/[gid]': 4,
+  'PAGE /appointments/[id]': 3,
+  'PAGE /notifications': 2,
+  'PAGE /me': 2,
+  'GET /api/groups/:gid/calendar (เดือน)': 4,
+  'GET /api/groups/:gid/availability (เดือน)': 4,
+  'GET /api/me/busy': 3,
+  'GET /api/me/appointments?rsvp=going': 4,
+  'GET /api/me/appointments?limit=5 (home refresh)': 4,
+  'GET /api/me/notifications?limit=1 (bell)': 3,
+  'GET /api/groups': 3,
+  'GET /api/groups/:gid': 4,
+  'GET /api/groups/:gid/appointments': 5,
+  'GET /api/me/invites': 3,
+  'GET /api/appointments/:id': 4,
+  'PUT /api/me/current-group': 3,
+  'POST /api/groups/:gid/appointments/check': 3,
+  'SVC openGroupCalendar → load (เดือน · B-2)': 2,
+  'SVC openGroupAvailability → load (เดือน · B-2)': 2,
+  'PUT /api/appointments/:id/rsvp': 8,
+  'PUT /api/appointments/:id/rsvp (แจ้งผู้สร้าง)': 10,
+  'POST /api/me/busy (timed)': 5,
+  'DELETE /api/me/busy/:id': 6,
+};
+
 // ───────── seed ─────────
 let h: Harness;
 let A: Person;
@@ -446,6 +480,7 @@ describe('R7 baseline — จำนวน query + เวลา ต่อเส�
     for (const r of rows) {
       expect(r.queriesMinMax[0], `${r.route}: จำนวน query ต้องคงที่ทุกรอบ`).toBe(r.queriesMinMax[1]);
       expect(r.queries, `${r.route} เกินเพดาน`).toBeLessThanOrEqual(CEILINGS[r.route]!);
+      expect(r.waves, `${r.route}: จำนวนรอบ DB ที่รอต่อกัน (waves) เกินเพดาน`).toBeLessThanOrEqual(WAVE_CEILINGS[r.route]!);
     }
   }, 600_000);
 });
