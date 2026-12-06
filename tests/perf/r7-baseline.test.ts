@@ -113,6 +113,7 @@ import { loadHome } from '@/app/(app)/_lib/home';
 import { loadCalendarPage } from '@/app/(app)/calendar/_lib/load';
 import { loadGroupPage, loadGroupsTab } from '@/app/(app)/groups/_lib/load';
 import { loadAppointment } from '@/app/(app)/appointments/_lib/load';
+import { loadNotificationsPage } from '@/app/(app)/notifications/_lib/load';
 import { del, get, join, makeGroup, person, post, setupHarness, type Harness, type Person } from '../groups/harness';
 import { put } from '../appointments/util';
 
@@ -242,6 +243,7 @@ const CEILINGS: Record<string, number> = {
   'PAGE /groups/[gid]': 10, // R8-4: hasUpcomingBusy +0 (11) · R15b §3: ด่านกลุ่มครั้งเดียว (getGroupPage) 11 → 10
   'PAGE /appointments/[id]': 6, // R15b §3: สมาชิก + คำตอบ query เดียว (listMembersWithRsvps) 7 → 6
   'PAGE /me': 3,
+  'PAGE /notifications': 5, // Perf/UX P0: เพิ่มเส้นทางนี้เข้าเทสต์ (เดิมไม่ได้วัด) · เพดานตั้งตามค่าที่วัดได้ก่อนแก้
   'GET /api/groups/:gid/calendar (เดือน)': 7, // R16 H3: +1 จองถัง api:read · R18 H1: จองเสร็จ *ก่อน* handler (ต่อเนื่อง +1 round trip — เกินโควตาแล้ว 429 โดย handler ไม่รัน) · R18 §S (ADR 0016 §5.3 [A]): +1 คิวรีนัดที่สมาชิกเป็นแขกตอบไป (listGuestGoingBusyInGroup) — รันขนานใน Promise.all เดียวกับ going เดิม (ไม่เพิ่มรอบรอ) · รวมเข้า goingBusyInGroupQuery ต้องใช้ UNION ALL ซึ่งขัดเกณฑ์ R6D (tests/appointments/r6d-query-count: ปฏิทิน/วันว่างไม่มี UNION ALL · going query 1 ตัว)
   'GET /api/groups/:gid/availability (เดือน)': 7, // R16 H3: +1 จองถัง api:read · R18 H1: จองเสร็จ *ก่อน* handler (ต่อเนื่อง +1 round trip — เกินโควตาแล้ว 429 โดย handler ไม่รัน) · R18 §S (ADR 0016 §5.3 [A]): +1 คิวรีนัดที่สมาชิกเป็นแขกตอบไป (listGuestGoingBusyInGroup) — รันขนานใน Promise.all เดียวกับ going เดิม (ไม่เพิ่มรอบรอ) · รวมเข้า goingBusyInGroupQuery ต้องใช้ UNION ALL ซึ่งขัดเกณฑ์ R6D (tests/appointments/r6d-query-count: ปฏิทิน/วันว่างไม่มี UNION ALL · going query 1 ตัว)
   'GET /api/me/busy': 3, // R16 H3: +1 จองถัง api:read · R18 H1: จองเสร็จ *ก่อน* handler (ต่อเนื่อง +1 round trip — เกินโควตาแล้ว 429 โดย handler ไม่รัน)
@@ -372,6 +374,7 @@ describe('R7 baseline — จำนวน query + เวลา ต่อเส�
         ]),
       ),
     );
+    await measure('PAGE /notifications', 'page', () => samplePage(A, () => Promise.all([layout(), (async () => (await requireUser(), await loadNotificationsPage()))()])));
     await measure('PAGE /me', 'page', () => samplePage(A, () => Promise.all([layout(), requireUser()])));
 
     // ── API ที่หน้าเหล่านี้เรียก (หลัง hydrate / เมื่อเปลี่ยนเดือน-มุมมอง) ──
