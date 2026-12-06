@@ -229,6 +229,15 @@ export function guestGoingBusyInGroupSql(groupId: string, fromMs: number, toMs: 
 }
 
 export async function listGuestGoingBusyInGroup(db: DbOrTx, groupId: string, fromMs: number, toMs: number, limit: number): Promise<{ userId: string; startAt: number; endAt: number }[]> {
-  const rows = await db.all<{ user_id: string; start_at: number; end_at: number }>(guestGoingBusyInGroupSql(groupId, fromMs, toMs, limit));
-  return rows.map((r) => ({ userId: r.user_id, startAt: Number(r.start_at), endAt: Number(r.end_at) }));
+  return guestGoingBusyRowsOf(await guestGoingBusyInGroupQuery(db, groupId, fromMs, toMs, limit));
 }
+
+export type GuestGoingBusyRaw = { user_id: string; start_at: number; end_at: number };
+
+/** Perf/UX P1: คิวรีของ listGuestGoingBusyInGroup แบบยังไม่รัน (ใส่ใน db.batch ได้) — แปลงผลด้วย guestGoingBusyRowsOf */
+export function guestGoingBusyInGroupQuery(db: DbOrTx, groupId: string, fromMs: number, toMs: number, limit: number) {
+  return db.all<GuestGoingBusyRaw>(guestGoingBusyInGroupSql(groupId, fromMs, toMs, limit));
+}
+
+export const guestGoingBusyRowsOf = (rows: readonly GuestGoingBusyRaw[]): { userId: string; startAt: number; endAt: number }[] =>
+  rows.map((r) => ({ userId: r.user_id, startAt: Number(r.start_at), endAt: Number(r.end_at) }));
