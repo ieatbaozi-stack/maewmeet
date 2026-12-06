@@ -1,6 +1,6 @@
 # PERF_UX_CONTRACT.md — ลื่นขึ้น เร็วขึ้น (หน้าโหลดแมว · fade · หลังบ้านเร็วขึ้น) + research Web Push
 
-> ผู้เขียน: main (Claude Code) · 2026-12-06 · สถานะ: **รอ boss เห็นชอบ**
+> ผู้เขียน: main (Claude Code) · 2026-12-06 · สถานะ: **boss เห็นชอบแล้ว** (2026-12-06)
 > branch งาน: `feat/perf-ux` จาก `main` (`3ab17eb`) · **1 PR** · ไม่มี migration · ไม่มี env ใหม่ · ใช้คู่กับ [DOCS_SYNC_CONTRACT.md](DOCS_SYNC_CONTRACT.md)
 > ระดับงาน: **ระดับ B** (แตะ data layer / API / flow ออกจากระบบ) → บังคับผ่าน `qa` + `security` ก่อน boss merge · เลขรุ่นที่เสนอ: **v1.3.0** (MINOR — หน้าตาเปลี่ยนที่ผู้ใช้เห็น)
 > Issue: ใบหลัก #67 · ปิด #61 #62 #63 ในรอบนี้ · #65 #66 ไม่อยู่ในรอบนี้
