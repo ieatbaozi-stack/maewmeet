@@ -4,6 +4,7 @@ import { requireUser } from "@/app/_lib/session";
 import { Aurora } from "@/components/brand";
 import { AppointmentList } from "@/components/appointments/AppointmentList";
 import { clock } from "@/lib/shared/clock";
+import NotFound from "@/app/not-found";
 import { loadGroup } from "../../_lib/load";
 import { loadGroupAppointments } from "../../../appointments/_lib/load";
 
@@ -17,7 +18,9 @@ export default async function GroupAppointmentsPage({ params }: { params: Promis
   const user = await requireUser();
   const { gid } = await params;
   const group = await loadGroup(gid);
+  if (group === null) return <NotFound />; // เหตุผล: groups/_lib/load.ts
   const initial = await loadGroupAppointments(gid);
+  if (initial === null) return <NotFound />;
   return (
     <>
       <Aurora intensity="soft" />

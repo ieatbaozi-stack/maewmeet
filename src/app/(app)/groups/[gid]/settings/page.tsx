@@ -6,6 +6,7 @@ import { Aurora } from "@/components/brand";
 import { SettingsView } from "@/components/groups/SettingsView";
 import { Icon } from "@/components/icons/Icon";
 import { Name } from "@/components/Name";
+import NotFound from "@/app/not-found";
 import { loadGroupSettings } from "../../_lib/load";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -17,7 +18,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function GroupSettingsPage({ params }: { params: Promise<{ gid: string }> }) {
   const user = await requireUser();
   const { gid } = await params;
-  const { group, invites } = await loadGroupSettings(gid);
+  const loaded = await loadGroupSettings(gid);
+  if (loaded === null) return <NotFound />; // เหตุผล: groups/_lib/load.ts
+  const { group, invites } = loaded;
   const t = await getTranslations();
   return (
     <>
