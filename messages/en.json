@@ -104,6 +104,7 @@
   },
   "states": {
     "loading": "Loading…",
+    "loaderLabel": "Loading, just a moment",
     "retry": "Try again",
     "error": {
       "generic": "Something went wrong on our side. Try again in a moment.",

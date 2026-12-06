@@ -200,6 +200,14 @@
   --spinner-size-lg: 24px;
   --skeleton: var(--surface-2);
   --loading-delay: 150ms;               /* หน่วงก่อนแสดง กันกะพริบ · reduced-motion ไม่ต้องเป็น 0 */
+
+  /* ---------- Perf/UX L1: แมวโหลด (สเปก docs/design/PERF_UX_LOADER.md) · สีมาจาก --cat-* จึงตามธีมเอง ---------- */
+  --loader-loop: 1000ms;                /* 1 รอบดุ๊กดิ๊ก (กรอบ 0.8–1.2 s) */
+  --loader-delay: 200ms;                /* กันแวบ: แมวไม่โผล่ถ้าโหลดเสร็จเร็วกว่านี้ */
+  --loader-hold: 300ms;                 /* ค้างขั้นต่ำเมื่อโผล่แล้ว (JS ฝั่ง client เป็นผู้ใช้ค่านี้) */
+  --loader-hop: 2.5px;                  /* ระยะยกหัว (หน่วย user unit ใน viewBox 120) */
+  --loader-tilt: 4deg;                  /* องศาเอียงหัว */
+  --loader-wag: 10deg;                  /* องศาแกว่งหาง */
 }
 
 /* ภาษาอังกฤษ: ไม่มีวรรณยุกต์ซ้อน ใช้ line-height แน่นขึ้นเล็กน้อย */
