@@ -125,13 +125,13 @@ test.describe('R6E-10 + Perf/UX โหลดแบบแมว', () => {
     expect(cat.violation, 'แมวโผล่ก่อนถึงเวลา').toBeNull();
   });
 
-  test('L3/L4: จุดที่ client คุม — โหลดช้ากว่า 200 ms แล้วแมวโผล่ ค้างขั้นต่ำ 300 ms (200 + 300 = 500 ms จากเริ่มโหลด)', async ({ newDevice, baseURL }) => {
+  test('L3/L4: จุดที่ client คุม — โหลดช้ากว่า 200 ms แล้วแมวโผล่ ค้างขั้นต่ำ 200 ms (200 + 200 = 400 ms จากเริ่มโหลด)', async ({ newDevice, baseURL }) => {
     test.setTimeout(120_000);
     const scene = await makeScene(newDevice, baseURL!, { locale, labels: ['Ann'] });
     const a = scene.members[0]!.page;
     await openCalendar(a, { gid: scene.gid, view: 'month', date: daysAhead(14) });
     await expect(a.getByTestId('cal-loading')).toHaveCount(0);
-    // หน่วงคำตอบปฏิทิน 300 ms (> 200 ms ที่แมวเริ่มโผล่) → เสร็จตอน ~300 ms แต่แมวต้องค้างถึง ~500 ms
+    // หน่วงคำตอบปฏิทิน 300 ms (> 200 ms ที่แมวเริ่มโผล่) → เสร็จตอน ~300 ms แต่แมวต้องค้างถึง ~400 ms
     await a.route(CAL_API, async (route) => {
       const res = await route.fetch();
       await sleep(300);
@@ -160,10 +160,10 @@ test.describe('R6E-10 + Perf/UX โหลดแบบแมว', () => {
     expect(on, 'แมวอยู่ใน DOM ระหว่างโหลด').toBeGreaterThan(0);
     expect(click, 'จับเวลาคลิกได้').toBeGreaterThan(0);
     expect(maxOpacity, 'แมวโผล่จริง (ไม่ใช่แค่อยู่ใน DOM ที่ opacity 0)').toBeGreaterThan(0.5);
-    // useLoaderHold: since เกิดหลังคลิกเสมอ → แมวหายไม่ก่อน since + 200 (delay) + 300 (hold) = 500 ms → "คลิก → หาย" ≥ 500 ms แน่นอนเชิงตรรกะ
+    // useLoaderHold: since เกิดหลังคลิกเสมอ → แมวหายไม่ก่อน since + 200 (delay) + 200 (hold) = 400 ms → "คลิก → หาย" ≥ 400 ms แน่นอนเชิงตรรกะ
     // ความช้าของ CI ทำให้ค่านี้ "มากขึ้น" เท่านั้น · ลบ 5 ms เผื่อ Date.now (ของแอป) กับ performance.now (ของเทสต์) คนละนาฬิกา
-    // ถ้า hold หายไป (แมวหายตอน ~300 ms) off - click ≈ 300 → ล้ม
-    expect(off - click, 'แมวค้างครบ 200 + 300 ms นับจากคลิก').toBeGreaterThanOrEqual(495);
+    // ถ้า hold หายไป (แมวหายตอน ~300 ms) off - click ≈ 300 → ล้ม (ขั้นต่ำเท่าก่อนถอด skeleton: 150 + 250 = 400 ms)
+    expect(off - click, 'แมวค้างครบ 200 + 200 ms นับจากคลิก').toBeGreaterThanOrEqual(395);
     expect(off - click, 'ไม่ค้างเกินเหตุ (hold ผิดปกติ)').toBeLessThan(2500);
     await a.unroute(CAL_API);
   });

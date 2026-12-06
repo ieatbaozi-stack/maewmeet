@@ -1,6 +1,7 @@
 // Perf/UX — P3 ออกจากระบบแล้วกด Back (#63) · F1 fade สลับหน้า (TabBar ไม่ขยับ + เนื้อหามีแอนิเมชัน · reduced-motion ไม่มี)
 //   P3: logout / logout-all ใช้การนำทางเต็มหน้า (window.location.replace) → หน่วยความจำฝั่ง client + router cache หายหมด · กด Back ไม่เห็นข้อมูลคนเดิม
-//   F1: Chromium ใช้ React <ViewTransition> (src/app/(app)/template.tsx) → ตรวจผ่าน document.getAnimations() ของ ::view-transition-* (ไม่ผูกกับเวลาเครื่อง)
+//   F1: ทุกเบราว์เซอร์ใช้ CSS ล้วน — `.main { animation: mm-page-in }` ตอน <main> mount ใหม่ (ไม่มี ViewTransition แล้ว) + html[data-nav-pending] ระหว่างรอ
+//   ตรวจผ่าน document.getAnimations() (ไม่ผูกกับเวลาเครื่อง)
 import type { Page } from '@playwright/test';
 import { expect, test } from './support/auth';
 import { go } from './support/groups';
@@ -10,35 +11,59 @@ import { makeScene } from './support/appt';
 const locale: Locale = 'th';
 const T = (k: string) => msg(locale, k);
 
-type Seen = { pseudo: string; name: string; duration: number }[];
+type Anim = { name: string; duration: number; target: string };
+type Rec = { anims: Map<string, Anim>; rects: string[]; stop: boolean; vt: number; pending: { on: boolean; sawOn: number; log: string[] } };
+const REC = '__f1';
 
-/** เก็บแอนิเมชันของ view transition ทุกเฟรม + ตำแหน่งของ TabBar ทุกเฟรม ไว้ที่ window.__vt */
+/** เก็บแอนิเมชันที่ผูกกับ <main> + ตำแหน่ง TabBar ทุกเฟรม + ช่วงที่ html[data-nav-pending] ถูกตั้ง ไว้ที่ window.__f1 */
 async function recordFrames(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const w = window as unknown as { __vt: { anims: Map<string, { pseudo: string; name: string; duration: number }>; rects: string[]; stop: boolean } };
-    w.__vt = { anims: new Map(), rects: [], stop: false };
+  await page.evaluate((key) => {
+    const w = window as unknown as Record<string, Rec>;
+    const rec: Rec = { anims: new Map(), rects: [], stop: false, vt: 0, pending: { on: false, sawOn: 0, log: [] } };
+    w[key] = rec;
+    (window as unknown as { __oldMain: Element | null }).__oldMain = document.querySelector('main');
     const bar = document.querySelector('nav.tabbar') as HTMLElement;
+    const root = document.documentElement;
+    // data-nav-pending อาจอยู่แค่ไม่กี่เฟรม (เมื่อมี loading boundary) → ใช้ MutationObserver จับทุกการตั้ง/ถอด ไม่พึ่ง rAF
+    new MutationObserver(() => {
+      const on = root.hasAttribute('data-nav-pending');
+      if (on && !rec.pending.on) rec.pending.sawOn++;
+      rec.pending.on = on;
+      if (rec.pending.log.length < 40) rec.pending.log.push(`${Math.round(performance.now())}:${on ? 'set' : 'removed'}`);
+    }).observe(root, { attributes: true, attributeFilter: ['data-nav-pending'] });
     const tick = () => {
       const r = bar.getBoundingClientRect();
-      w.__vt.rects.push(`${r.left},${r.top},${r.width},${r.height}`);
+      rec.rects.push(`${r.left},${r.top},${r.width},${r.height}`);
       for (const an of document.getAnimations()) {
         const eff = an.effect as KeyframeEffect | null;
         const pseudo = eff?.pseudoElement ?? '';
-        if (!pseudo.includes('view-transition')) continue;
+        if (pseudo.includes('view-transition')) rec.vt++;
+        const t = eff?.target as Element | null;
+        if (!t || pseudo) continue;
         const name = (an as CSSAnimation).animationName ?? '';
-        w.__vt.anims.set(`${pseudo}|${name}`, { pseudo, name, duration: Number(eff!.getComputedTiming().duration) });
+        if (!name) continue;
+        const target = t.tagName.toLowerCase() + (t.closest('main') ? '(main)' : t.closest('nav.tabbar') ? '(tabbar)' : '');
+        rec.anims.set(`${target}|${name}`, { name, duration: Number(eff!.getComputedTiming().duration), target });
       }
-      if (!w.__vt.stop) requestAnimationFrame(tick);
+      if (!rec.stop) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-  });
+  }, REC);
 }
-async function readFrames(page: Page): Promise<{ anims: Seen; rects: string[] }> {
-  return page.evaluate(() => {
-    const w = window as unknown as { __vt: { anims: Map<string, { pseudo: string; name: string; duration: number }>; rects: string[]; stop: boolean } };
-    w.__vt.stop = true;
-    return { anims: [...w.__vt.anims.values()], rects: w.__vt.rects };
-  });
+async function readFrames(page: Page) {
+  return page.evaluate((key) => {
+    const rec = (window as unknown as Record<string, Rec>)[key]!;
+    rec.stop = true;
+    const old = (window as unknown as { __oldMain: Element | null }).__oldMain;
+    return {
+      anims: [...rec.anims.values()],
+      rects: rec.rects,
+      vt: rec.vt,
+      pending: rec.pending,
+      mainReplaced: !!old && document.querySelector('main') !== old,
+      pendingAttrNow: document.documentElement.hasAttribute('data-nav-pending'),
+    };
+  }, REC);
 }
 
 test.describe('P3: ออกจากระบบแล้วกด Back ไม่เห็นข้อมูลเดิม (#63)', () => {
@@ -81,43 +106,90 @@ test.describe('P3: ออกจากระบบแล้วกด Back ไม�
   }
 });
 
-test.describe('F1: fade สลับหน้า (Chromium · React ViewTransition)', () => {
-  test('สลับแท็บ: TabBar ไม่ขยับ/ไม่มีแอนิเมชัน · เนื้อหามีแอนิเมชัน fade+rise', async ({ newDevice, baseURL }) => {
+const TABS = ['/calendar', '/groups', '/me', '/'] as const;
+
+test.describe('F1: fade สลับหน้า (CSS ล้วน · ไม่มี ViewTransition)', () => {
+  test('สลับแท็บทุกครั้ง: <main> ใหม่มี mm-page-in 220 ms · TabBar นิ่งทุกเฟรม · ไม่มี view-transition · ไม่มี pageerror', async ({ newDevice, baseURL }) => {
     test.setTimeout(120_000);
     const scene = await makeScene(newDevice, baseURL!, { locale, labels: ['Ann'] });
     const a = scene.members[0]!.page;
+    const errors: string[] = [];
+    a.on('pageerror', (e) => errors.push(e.message));
     await go(a, '/');
     await expect(a.locator('nav.tabbar')).toBeVisible();
-    await recordFrames(a);
-    await a.locator('nav.tabbar a[href="/me"]').click();
-    await expect(a.getByTestId('me-privacy')).toBeVisible();
-    await a.waitForTimeout(450); // ให้ transition (สูงสุด ~300 ms) เล่นจบก่อนหยุดเก็บ
-    const { anims, rects } = await readFrames(a);
-
-    expect(rects.length, 'เก็บเฟรมได้').toBeGreaterThan(5);
-    expect(new Set(rects).size, 'TabBar อยู่ตำแหน่ง/ขนาดเดิมทุกเฟรม').toBe(1);
-    // เนื้อหา: มี crossfade + ยกขึ้นเล็กน้อย (mm-vt-rise ใช้เฉพาะเนื้อหาใหม่) ด้วยเวลา 220 ms
-    const rise = anims.filter((x) => x.name === 'mm-vt-rise' && x.pseudo.includes('view-transition-new'));
-    expect(rise.length, `มีแอนิเมชันของเนื้อหา (เจอ: ${JSON.stringify(anims)})`).toBeGreaterThan(0);
-    expect(rise[0]!.duration).toBe(220);
-    expect(anims.some((x) => x.name === 'mm-vt-fade' && x.pseudo.includes('view-transition-old')), 'หน้าเก่าจางออก').toBe(true);
-    // TabBar อยู่นอก crossfade: ไม่มีแอนิเมชัน fade/rise ผูกกับ ::view-transition-*(mm-tabbar)
-    expect(anims.filter((x) => x.pseudo.includes('mm-tabbar') && x.name !== ''), 'TabBar ไม่มีแอนิเมชัน').toEqual([]);
+    for (const href of TABS) {
+      await recordFrames(a);
+      await a.locator(`nav.tabbar a[href="${href}"]`).click();
+      await expect(a).toHaveURL(href === '/' ? /\/$/ : new RegExp(`${href}(\\?|$)`));
+      await expect(a.locator('main')).toBeVisible();
+      await a.waitForTimeout(450); // ให้ fade 220 ms เล่นจบก่อนหยุดเก็บ
+      const r = await readFrames(a);
+      const ctx = `${href}: ${JSON.stringify(r.anims)}`;
+      expect(r.rects.length, `${href} เก็บเฟรมได้`).toBeGreaterThan(5);
+      expect(new Set(r.rects).size, `${href} TabBar อยู่ตำแหน่ง/ขนาดเดิมทุกเฟรม`).toBe(1);
+      expect(r.mainReplaced, `${href} <main> เป็นตัวใหม่`).toBe(true);
+      const fade = r.anims.filter((x) => x.name === 'mm-page-in' && x.target === 'main(main)');
+      expect(fade.length, `${href} <main> ใหม่มี mm-page-in (${ctx})`).toBeGreaterThan(0);
+      expect(fade.every((x) => x.duration === 220), `${href} mm-page-in = 220 ms (${ctx})`).toBe(true);
+      expect(r.anims.filter((x) => x.target.includes('tabbar')), `${href} TabBar ไม่มีแอนิเมชัน`).toEqual([]);
+      expect(r.vt, `${href} ไม่มี ::view-transition-*`).toBe(0);
+      expect(r.pendingAttrNow, `${href} data-nav-pending ถูกถอดเมื่อเสร็จ`).toBe(false);
+    }
+    expect(errors, 'pageerror').toEqual([]);
   });
 
-  test('reduced-motion: ไม่มีแอนิเมชันที่มีเวลา (ทุกตัว 0 ms) · TabBar ยังนิ่ง', async ({ newDevice, baseURL }) => {
+  test('reduced-motion: ไม่มีแอนิเมชันที่มีเวลา (ทุกตัว 0 ms) · TabBar นิ่ง · ไม่มี pageerror', async ({ newDevice, baseURL }) => {
     test.setTimeout(120_000);
     const scene = await makeScene(newDevice, baseURL!, { locale, labels: ['Ann'] });
     const a = scene.members[0]!.page;
+    const errors: string[] = [];
+    a.on('pageerror', (e) => errors.push(e.message));
     await a.emulateMedia({ reducedMotion: 'reduce' });
     await go(a, '/');
     await expect(a.locator('nav.tabbar')).toBeVisible();
+    for (const href of ['/me', '/calendar']) {
+      await recordFrames(a);
+      await a.locator(`nav.tabbar a[href="${href}"]`).click();
+      await expect(a).toHaveURL(new RegExp(`${href}(\\?|$)`));
+      await expect(a.locator('main')).toBeVisible();
+      await a.waitForTimeout(450);
+      const r = await readFrames(a);
+      expect(new Set(r.rects).size, `${href} TabBar นิ่ง`).toBe(1);
+      expect(r.vt).toBe(0);
+      expect(r.anims.filter((x) => x.duration > 0), `${href} ไม่มีแอนิเมชันที่ยาว > 0 ms (เจอ: ${JSON.stringify(r.anims)})`).toEqual([]);
+    }
+    expect(errors, 'pageerror').toEqual([]);
+  });
+
+  test('data-nav-pending: NavPending ตั้งตอนคลิกแท็บแล้วถอดเมื่อเสร็จ (RSC หน่วง) · CSS จาง <main> เหลือ 0.55', async ({ newDevice, baseURL }) => {
+    test.setTimeout(120_000);
+    const scene = await makeScene(newDevice, baseURL!, { locale, labels: ['Ann'] });
+    const a = scene.members[0]!.page;
+    await go(a, '/');
+    await expect(a.locator('nav.tabbar')).toBeVisible();
+
+    // (ก) CSS: ตั้ง attribute เอง → <main> จางเหลือ 0.55 · ถอด → กลับ 1 (กำหนดแน่นอน ไม่ขึ้นกับจังหวะเครือข่าย)
+    const main = a.locator('main').first();
+    await expect(main).toHaveCSS('opacity', '1');
+    await a.evaluate(() => document.documentElement.setAttribute('data-nav-pending', ''));
+    await expect(main).toHaveCSS('opacity', '0.55');
+    await a.evaluate(() => document.documentElement.removeAttribute('data-nav-pending'));
+    await expect(main).toHaveCSS('opacity', '1');
+
+    // (ข) การเดินสาย: คลิกแท็บขณะ RSC หน่วง 1.2 s → attribute ถูกตั้งอย่างน้อยหนึ่งครั้ง และถูกถอดเมื่อเสร็จ
+    await a.route((u) => u.pathname === '/groups', async (route) => {
+      await new Promise((r) => setTimeout(r, 1200));
+      await route.continue();
+    });
     await recordFrames(a);
-    await a.locator('nav.tabbar a[href="/me"]').click();
-    await expect(a.getByTestId('me-privacy')).toBeVisible();
+    await a.locator('nav.tabbar a[href="/groups"]').click();
+    await expect(a).toHaveURL(/\/groups$/, { timeout: 8000 });
+    await expect(a.locator('main')).toBeVisible();
     await a.waitForTimeout(450);
-    const { anims, rects } = await readFrames(a);
-    expect(new Set(rects).size, 'TabBar นิ่ง').toBe(1);
-    expect(anims.filter((x) => x.duration > 0), `ไม่มีแอนิเมชันที่ยาว > 0 ms (เจอ: ${JSON.stringify(anims)})`).toEqual([]);
+    const r = await readFrames(a);
+    await a.unroute((u) => u.pathname === '/groups');
+    expect(r.pending.sawOn, `data-nav-pending ถูกตั้งระหว่างรอ (${JSON.stringify(r.pending.log)})`).toBeGreaterThan(0);
+    expect(r.pending.log.at(-1)!.endsWith('removed'), `ถอดเมื่อเสร็จ (${JSON.stringify(r.pending.log)})`).toBe(true);
+    expect(r.pendingAttrNow, 'ถอดเมื่อเสร็จ').toBe(false);
   });
 });
