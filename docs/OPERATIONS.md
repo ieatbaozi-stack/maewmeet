@@ -631,7 +631,7 @@ Schedule ชื่อ `reminders` อยู่ใน `vercel.json` ทุก 15 
 - GitHub ส่งอีเมล Dependabot alert ถึง boss · ทุกเดือนรัน `npm audit` และ `npm audit --omit=dev` บน `main` ที่สะอาด
 - **รายการที่รู้จักแล้ว:** picomatch GHSA-fc5q-39xc-vjpf — ยังไม่มีรุ่นแก้ (ตรวจ 2026-11-20) ยอมรับความเสี่ยงเพราะไม่ถึงคำขอผู้ใช้ (ดู "ผลประเมิน Dependabot" ท้ายเอกสาร) · เมื่อมีรุ่นแก้ → เพิ่ม `overrides` ใน `package.json` แล้วรัน build + typecheck + lint + vitest
 - **ห้ามรัน `npm audit fix`** (ถอย vitest) · ช่องโหว่ใหม่ระดับ high/critical ที่ถึงโค้ดบน production → เปิดรอบใหม่กับ main (เรียก security ตรวจ) ไม่แก้เองแบบเดา
-- merge PR ของ Dependabot ได้เมื่อ CI เขียวทั้ง `test + migration` และ e2e เท่านั้น
+- security updates ปิดถาวรแล้ว (2026-12-06) จึงไม่มี PR อัตโนมัติ · ถ้ามี PR ของ Dependabot ค้าง merge ได้เมื่อ CI เขียวทั้ง `test + migration` และ e2e เท่านั้น
 
 ### migration
 - schema เปลี่ยนด้วย migration แบบมีเวอร์ชันเท่านั้น (ส่วน B) · **ลำดับเสมอ:** สำรองฐาน → ซ้อมบน preview → รัน migration บน prod → แล้วจึง merge/deploy · migration ที่ลบ/แปลงข้อมูล = breaking (ขยับ MAJOR ตาม `docs/VERSIONING.md`) · คนรัน migration บน prod คือ boss (token Turso บนเครื่อง boss)
