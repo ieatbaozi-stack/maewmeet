@@ -9,7 +9,7 @@
 
 ### Added
 - **หน้าโหลดเป็นแมวดุ๊กดิ๊กแทน skeleton/แถบ progress (Perf/UX · ไม่มี migration · เสนอรุ่น v1.3.0):** ตัวโหลดทำด้วย SVG + CSS จากแมวของแบรนด์ (ไม่มี GIF/วิดีโอ/ไลบรารีใหม่ · ผ่าน CSP เดิม) ทั้งขนาดกลางจอและขนาดเล็กสำหรับโหลดเฉพาะส่วน · สีตามธีมสว่าง/มืด · `prefers-reduced-motion` แมวนิ่ง · ลบ `NavProgress`/`SkeletonHold`
-- สลับหน้าแบบ crossfade ด้วย `<ViewTransition>` ของ React 19.3 (Chromium) และ fade-in ด้วย CSS สำหรับ Safari/WebKit ที่ยังไม่รองรับ · TabBar/TopBar ไม่กระพริบ · reduced-motion ไม่มีแอนิเมชัน · sheet/dialog เปิด-ปิดแบบ fade + slide
+- สลับหน้าด้วย CSS ล้วนทุกเบราว์เซอร์ (เลิกใช้ `<ViewTransition>` เพราะทำให้สลับหน้าช้าลง ~400 ms และเกิด pageerror): หน้าใหม่ fade-in (opacity + ยก 6px ~220 ms) โดยไม่บล็อกการแสดงเนื้อหา · ระหว่างรอหลังกดแท็บ เนื้อหาเดิมจางเหลือ 0.55 · TabBar ไม่จาง · แมวโหลดค้างขั้นต่ำ 200 ms หลังโผล่ (delay 200 + hold 200) · reduced-motion ไม่มีแอนิเมชัน · sheet/dialog เปิด-ปิดแบบ fade + slide
 - research Web Push (ยังไม่มีฟีเจอร์ ไม่มีโค้ด): `docs/research/WEB_PUSH.md` และร่าง ADR 0018 (Proposed) ใน `docs/research/` รอ boss ตัดสิน
 
 ### Changed
