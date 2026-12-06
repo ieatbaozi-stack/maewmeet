@@ -631,7 +631,11 @@ Schedule ชื่อ `reminders` อยู่ใน `vercel.json` ทุก 15 
 - GitHub ส่งอีเมล Dependabot alert ถึง boss · ทุกเดือนรัน `npm audit` และ `npm audit --omit=dev` บน `main` ที่สะอาด
 - **รายการที่รู้จักแล้ว:** picomatch GHSA-fc5q-39xc-vjpf — ยังไม่มีรุ่นแก้ (ตรวจ 2026-11-20) ยอมรับความเสี่ยงเพราะไม่ถึงคำขอผู้ใช้ (ดู "ผลประเมิน Dependabot" ท้ายเอกสาร) · เมื่อมีรุ่นแก้ → เพิ่ม `overrides` ใน `package.json` แล้วรัน build + typecheck + lint + vitest
 - **ห้ามรัน `npm audit fix`** (ถอย vitest) · ช่องโหว่ใหม่ระดับ high/critical ที่ถึงโค้ดบน production → เปิดรอบใหม่กับ main (เรียก security ตรวจ) ไม่แก้เองแบบเดา
-- security updates ปิดถาวรแล้ว (2026-12-06) จึงไม่มี PR อัตโนมัติ · ถ้ามี PR ของ Dependabot ค้าง merge ได้เมื่อ CI เขียวทั้ง `test + migration` และ e2e เท่านั้น
+- **นโยบาย Dependabot (boss ตัดสิน 2026-12-06 · แทนนโยบาย "ปิดถาวร"):** Dependabot เป็นงานระบบ ไม่ใช่งานของ boss — เปิด PR เฉพาะ **security updates** (`.github/dependabot.yml`: `open-pull-requests-limit: 0` ปิด version updates · `groups` แบบ `applies-to: security-updates` รวมทุก package ต่อ ecosystem `npm` และ `github-actions` เป็น PR เดียว) → `.github/workflows/dependabot-auto-merge.yml` เปิด auto-merge (squash) เมื่อเป็น **patch/minor** → GitHub merge เองหลัง required checks ของ ruleset `main` ผ่านครบ (lint · typecheck · test + migration · build · contrast · e2e) → ลบ branch เอง · **งานที่ boss สั่ง** (sprint/feature/feedback) boss ยัง review + merge เองเหมือนเดิม (กฎเหล็กข้อ 10)
+- **major ไม่ merge เอง:** workflow คอมเมนต์ไว้ที่ PR แล้วค้างไว้ · main รวบทำตอนต้นรอบงานถัดไป (boss ไม่ต้องดู)
+- **หยุดฉุกเฉิน:** ปิด "Allow auto-merge" ใน Settings → General (หรือ `gh api -X PATCH repos/ieatbaozi-stack/maewmeet -F allow_auto_merge=false`) หรือ disable workflow `dependabot-auto-merge` ที่แท็บ Actions · ปิดตัวเปิด PR: Settings → Advanced Security → Dependabot security updates
+- **ผลข้างเคียงที่ยอมรับ:** การ merge ด้วย `GITHUB_TOKEN` ไม่ trigger workflow `ci` บน push `main` (เอกสาร GitHub: events ที่เกิดจาก GITHUB_TOKEN ไม่สร้าง workflow run ใหม่ ยกเว้น `workflow_dispatch`/`repository_dispatch`) — ยอมรับได้เพราะ PR ผ่าน required checks ชุดเดียวกันแล้ว · **Vercel deploy จาก commit ของ bot ยืนยันจากเอกสารไม่ได้** → ต้องดูหลัง Dependabot PR แรกถูก merge ว่า production deploy เกิดจริง (ถ้าไม่เกิด แจ้ง boss) · ruleset `require_extra_approval_for_unattributed_changes` ตามเอกสาร GitHub ใช้กับ PR ของ Copilot ที่ไม่มีคนรับผิดชอบ ไม่ใช่ Dependabot
+- ถ้ามี PR ของ Dependabot ค้างที่ไม่ใช่ patch/minor merge ได้เมื่อ CI เขียวทั้ง `test + migration` และ e2e เท่านั้น
 
 ### migration
 - schema เปลี่ยนด้วย migration แบบมีเวอร์ชันเท่านั้น (ส่วน B) · **ลำดับเสมอ:** สำรองฐาน → ซ้อมบน preview → รัน migration บน prod → แล้วจึง merge/deploy · migration ที่ลบ/แปลงข้อมูล = breaking (ขยับ MAJOR ตาม `docs/VERSIONING.md`) · คนรัน migration บน prod คือ boss (token Turso บนเครื่อง boss)
@@ -702,7 +706,7 @@ cron รายวัน (`/api/cron/daily`) ลบ `busy_block` ที่ `end_a
 
 หมายเหตุ: `npm audit --omit=dev` ยังรายงาน picomatch เพราะ `@parcel/watcher` นับเป็น production dependency ของ `next-intl` ตามไฟล์ package แต่ไม่ถูกเรียกในเส้นทางคำขอ
 
-**นโยบาย 2026-12-06:** boss ปิด Dependabot security updates (ตัวเปิด PR อัตโนมัติ) ถาวร เปิดไว้แค่ alert · alert ใหม่ให้รวบไปทำตอนต้นรอบงานที่วางแผน ไม่เปิดรอบแยก
+**นโยบาย 2026-12-06:** Dependabot security updates ทำงานแบบ PR รวมกลุ่ม + merge เองเมื่อ CI ผ่าน (patch/minor) ดูหัวข้อ "Dependabot และ `npm audit`" · major และ alert ที่ไม่มีรุ่นแก้ให้รวบไปทำตอนต้นรอบงานที่วางแผน ไม่เปิดรอบแยก
 
 **คำเตือน: ห้ามรัน `npm audit fix`** (แม้ไม่ใส่ `--force`) — dry-run แล้วจะถอย `vitest` เป็น 3.1.4 และ picomatch ก็ยังอยู่ · แก้ด้วย `overrides` ใน `package.json` เท่านั้น
 

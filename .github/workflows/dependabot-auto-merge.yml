@@ -1,0 +1,43 @@
+# Dependabot auto-merge — เจ้าของ: OPS (#10) · สัญญา: docs/contracts/DEPENDABOT_AUTOMERGE_CONTRACT.md §1 A2
+#
+# - เฉพาะ PR ที่เปิดโดย dependabot[bot] ใน repo นี้ (security updates เท่านั้น ดู .github/dependabot.yml)
+# - trigger = pull_request (ไม่ใช่ pull_request_target) · ไม่ checkout/รันโค้ดของ PR · ใช้ GITHUB_TOKEN เท่านั้น ไม่มี secret
+# - patch/minor → เปิด auto-merge (squash) · GitHub จะ merge เมื่อ required checks ของ ruleset บน main ผ่านครบเท่านั้น
+# - major (หรือ update-type ไม่ทราบ) → ไม่ merge เอง · คอมเมนต์ไว้ให้ main จัดการต้นรอบงาน
+# - หยุดฉุกเฉิน: ปิด "Allow auto-merge" ใน Settings → General หรือ disable workflow นี้ (docs/OPERATIONS.md)
+name: dependabot-auto-merge
+
+on: pull_request
+
+permissions: {}
+
+jobs:
+  auto-merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'ieatbaozi-stack/maewmeet'
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Enable auto-merge (patch/minor)
+        if: steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Leave major for the coordinator
+        if: steps.metadata.outputs.update-type != 'version-update:semver-patch' && steps.metadata.outputs.update-type != 'version-update:semver-minor'
+        run: |
+          gh pr comment "$PR_URL" --body "Major or unknown semver change ($UPDATE_TYPE) - not auto-merged. Left for main to handle at the start of the next round."
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
