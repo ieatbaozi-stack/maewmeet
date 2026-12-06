@@ -25,7 +25,10 @@
 | ชื่อ | ใช้เมื่อ | ขนาดแมว | กรอบ |
 |---|---|---|---|
 | `page` | ทั้งหน้า (`loading.tsx` ×2) | `size="md"` = 96 (`--cat-md`) | `min-height: 60dvh` จัดกลาง |
+| `field` | แทนช่องกรอก/ลิงก์ 1 ช่อง (ShareSheet "creating") | `size="sm"` = 48 | `min-height: --tap-lg` (56) · ไม่มี padding → สูงเท่าช่อง `.input` จึงไม่ขยับตอนลิงก์มา |
 | `inline` | โหลดเฉพาะส่วน (L4: cal/home/notif/free/routine/ics ฯลฯ) | `size="sm"` = 48 (`--cat-sm`) | `padding-block: --space-6` จัดกลางพื้นที่ |
+
+`page` + `fill` (เฉพาะ `loading.tsx` ที่ไม่มี TopBar): `min-height` = จอ − แถบแท็บล่าง − safe-area − `--space-6` → แมวอยู่กลางจริง ไม่ทำให้เกิดแถบเลื่อน · กฎอยู่ที่ `brand.css` แล้ว (`.mm-loader.mm-loader-fill[data-size="page"]`) — frontend ลบ override `.mm-loader-fill` ท้าย `globals.css` ได้
 
 ไม่ใช้ `lg` (144 ใหญ่เกินสำหรับสถานะชั่วคราว) · เล็กกว่า 48 ไม่ใช้ (ตามกติกาแมวเต็มตัว)
 
@@ -66,8 +69,13 @@
 | reduced-motion | แมวนิ่ง (ท่า sit เดิม) ยังหน่วง 200 ms แล้วโผล่ทันที (`--dur` = 0) · ไม่มีแอนิเมชันใดๆ (ทดลองแล้ว: `animation-name: none` ทั้ง 3 ส่วน) |
 | ผิดพลาด/ว่าง | ไม่ใช่หน้าที่ของตัวโหลด — ใช้แมวท่า `lost`/`sit` ตามหน้าว่าง/ผิดพลาดเดิม |
 
-ถ้าเปลี่ยนโครง SVG ท่า `sit` (`public/brand/cats/cat-sit.svg` → `brand-svg.generated.ts`) ต้องเช็ก selector ในข้อ 2 ด้วย · ของเดิมที่ frontend เอาออกได้เมื่อ L4/L5 เสร็จ: `--skeleton`, `--progress-*`, `--loading-delay` ใน tokens (ux จะลบตามเมื่อ frontend แจ้งว่าไม่ใช้แล้ว — ลบก่อนจะทำให้ build พัง)
+ถ้าเปลี่ยนโครง SVG ท่า `sit` (`public/brand/cats/cat-sit.svg` → `brand-svg.generated.ts`) ต้องเช็ก selector ในข้อ 2 ด้วย · tokens เดิม `--skeleton`, `--progress-fill/-track/-h`, `--loading-delay` **ลบแล้ว** (2026-12-06 หลัง frontend ยืนยันเลิกใช้) · เอกสาร R6E_POLISH.md เป็นประวัติ ไม่ใช่สเปกปัจจุบัน
 
 ## 8. ตรวจแล้ว (2026-12-06)
 - Chromium (Playwright): ภาพ 375/390/768 × สว่าง/มืด · transform ของหัว/หาง/ตัวเปลี่ยนตามเวลาจริง · reduced-motion = ไม่มีแอนิเมชัน · opacity 0 → 1 ตาม delay
 - ยังไม่ได้ตรวจบน Safari/iOS จริง (ต้องให้ qa/boss ลอง): `transform-box: view-box` บน SVG child ของ Safari รองรับ แต่ควรดูว่าหัวหมุนรอบคางถูกจุด
+
+## 9. ข้อสรุปจากการเก็บกวาด (2026-12-06)
+1. **แมวกลางจอ (`page`+`fill`)** — แก้ที่ต้นทาง `brand.css` แล้ว (ดู §3) · หน้าที่มี TopBar (HomeView `size="page"` ไม่ fill) ยังใช้ `60dvh` เดิม เพราะพื้นที่เหลือไม่ใช่ทั้งจอ
+2. **ShareSheet "creating"** — แมว `inline` สูง 112 px เทียบช่องลิงก์ 56 px (shift ~56 px) **ไม่ผ่าน** → ใช้ `size="field"` (สูง 56 เท่าช่อง · ขนาดแมวเท่าเดิม 48) · frontend เพิ่มค่า `"field"` ใน `LoaderProps.size` (แมว `sm` เหมือน inline) แล้วเปลี่ยน ShareSheet · ข้อความ SR ใช้ `share.sheet.creating` เดิม
+3. **ปุ่ม "โหลดเพิ่ม" (AppointmentList)** — คง "กำลังโหลด…" ในปุ่มไว้ ถือเป็น feedback ของปุ่ม (§1 "ไม่เปลี่ยน") ไม่ใช่หน้าโหลด · ไม่ใส่แมว

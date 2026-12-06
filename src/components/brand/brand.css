@@ -22,6 +22,9 @@
 }
 .mm-loader[data-size="page"] { min-height: 60dvh; }                       /* แมว md กลางพื้นที่เนื้อหา */
 .mm-loader[data-size="inline"] { padding-block: var(--space-6); }         /* แมว sm กลางพื้นที่ที่รอ */
+.mm-loader[data-size="field"] { min-height: var(--tap-lg); padding: 0; }  /* แทนช่องกรอก 1 ช่อง (สูง --tap-lg 56 > แมว sm 48) → เปลี่ยนเป็นช่องจริงแล้วไม่ขยับ */
+/* loading.tsx (ไม่มี TopBar): แมวกลางพื้นที่เหลือพอดี = ลบแถบแท็บล่าง + ระยะล่างของ .main · ชนะ [data-size="page"] ด้วย specificity */
+.mm-loader.mm-loader-fill[data-size="page"] { min-height: calc(100dvh - var(--nav-h) - env(safe-area-inset-bottom) - var(--space-6)); }
 .mm-loader .mm-cat > g,
 .mm-loader .mm-cat > path:nth-of-type(1),
 .mm-loader .mm-cat > path:nth-of-type(2) { transform-box: view-box; animation-duration: var(--loader-loop); animation-iteration-count: infinite; animation-timing-function: ease-in-out; }

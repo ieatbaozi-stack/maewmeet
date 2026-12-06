@@ -124,13 +124,9 @@ const pairs = [
   ['--accent', '--surface', 'ขอบเขตปุ่มหลักบน sheet', UI],
   ['--accent', '--bg', 'ขอบเขตปุ่มหลักบนพื้นหน้า', UI],
   ['--cat-line', '--bg', 'เส้นแมวบนพื้นหน้า', UI],
-  // R6E E12 สัญญาณโหลด (WCAG 1.4.11)
-  ['--progress-fill', '--bg', 'แถบ progress นำทางบนพื้นหน้า', UI],
-  ['--progress-fill', '--surface', 'แถบ progress เมื่อซ้อนบนแถบ/การ์ด', UI],
+  // R6E E12 วงหมุนในปุ่ม (WCAG 1.4.11)
   ['--spinner-arc', '--surface', 'วงหมุนบนการ์ด/sheet', UI],
   ['--spinner-arc', '--bg', 'วงหมุนบนพื้นหน้า', UI],
-  ['--spinner-arc', '--skeleton', 'วงหมุนกลางกล่อง skeleton', UI],
-  ['--ink-muted', '--skeleton', 'ข้อความ "กำลังโหลด…" บนกล่อง skeleton', T],
   // R15a — ไอคอนกลุ่ม + ปฏิทินเว้นบางวัน (ไม่มีสีใหม่ ใช้คู่เดิมในที่ใหม่)
   ['--accent-soft-ink', '--accent-soft', 'R15: ไอคอนกลุ่มบน tile / ป้ายและไอคอนตัวเลือกที่เลือกอยู่ / ปุ่มวันที่เลือกในปฏิทินเว้นวัน', T],
   ['--accent-soft-ink', '--accent-soft', 'R15: เส้นไอคอนกลุ่ม (กราฟิก 1.4.11)', UI],
