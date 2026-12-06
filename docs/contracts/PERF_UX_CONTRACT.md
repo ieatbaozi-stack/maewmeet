@@ -45,7 +45,7 @@
   - ความเป็นส่วนตัว: ข้อความบนหน้าจอล็อก (ชื่อนัด/ชื่อกลุ่มโชว์ได้ไหม หรือควรมีโหมดไม่โชว์รายละเอียด) · ข้อมูลที่ส่งผ่าน push service ของ Apple/Google
   - ความปลอดภัย: เก็บ subscription ผูกกับผู้ใช้ · ลบเมื่อ logout-all/ถูกลบ · CSP/service worker scope · rate limit
   - ต้นทุนและข้อจำกัด: ฟรีไหม · เพดาน · ความน่าเชื่อถือบน iOS
-- **W2** ร่าง ADR `docs/adr/0018-web-push.md` สถานะ **Proposed** พร้อมข้อที่ boss ต้องตัดสิน · **ไม่เขียนโค้ด** · ลงมือรอบถัดไปหลัง boss ตัดสิน (มี migration + env ใหม่ → ต้อง boss รัน migration ก่อน merge)
+- **W2** ร่าง ADR สถานะ **Proposed** ที่ `docs/research/ADR_0018_WEB_PUSH_PROPOSED.md` (ไม่วางใน `docs/adr/` เพราะ `tests/ops/docs-sync.test.ts` ห้าม ADR ค้างสถานะ Proposed · ย้ายเข้า `docs/adr/0018-web-push.md` เมื่อ boss ตัดสิน) พร้อมข้อที่ boss ต้องตัดสิน · **ไม่เขียนโค้ด** · ลงมือรอบถัดไปหลัง boss ตัดสิน (มี migration + env ใหม่ → ต้อง boss รัน migration ก่อน merge)
 
 ## 5. ขอบเขตบทบาท
 | บทบาท | งาน |
