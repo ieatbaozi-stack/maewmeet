@@ -3,7 +3,7 @@
 Verdict: **ผ่านแบบมีข้อสังเกต** (ไม่มี Blocker · แก้ 1 ข้อเล็กแล้ว)
 
 ## ข้อพบ
-- 🟡 (แก้แล้ว) `docs/OPERATIONS.md` บอกว่า workflow "ปิด auto-merge ที่เคยเปิดไว้" เมื่อ PR กลายเป็น major แต่ workflow ไม่ได้ทำ (แค่คอมเมนต์) → เพิ่ม `gh pr merge --disable-auto "$PR_URL" || true` ในขั้น major เพื่อให้โค้ดตรงเอกสารและปลอดภัยขึ้น
+- 🟡 (M1 แก้โดย ops `ea84cd0`; qa แค่ลบบรรทัด `--disable-auto` ที่ซ้ำ) `docs/OPERATIONS.md` บอกว่า workflow ปิด auto-merge เมื่อ PR กลายเป็น major แต่ workflow เดิมไม่ได้ทำ → ปัจจุบันขั้น major มี `gh pr merge --disable-auto "$PR_URL" || true` บรรทัดเดียว
 - 🟢 Vercel deploy จาก commit bot และการที่ `GITHUB_TOKEN` merge ไม่ trigger `ci` บน main ตรวจในเครื่องไม่ได้ (เอกสารระบุให้ยืนยันหลัง bot PR แรก)
 - 🟢 ตรวจ `update-type` ของ PR แบบ group ไม่ได้ในเครื่อง · ถ้าค่าว่างจะตกเข้าสาขา "ไม่ merge เอง" (fail-safe)
 

@@ -37,7 +37,6 @@ jobs:
         if: steps.metadata.outputs.update-type != 'version-update:semver-patch' && steps.metadata.outputs.update-type != 'version-update:semver-minor'
         run: |
           gh pr merge --disable-auto "$PR_URL" || true
-          gh pr merge --disable-auto "$PR_URL" || true
           gh pr comment "$PR_URL" --body "Major or unknown semver change ($UPDATE_TYPE) - not auto-merged. Left for main to handle at the start of the next round."
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
