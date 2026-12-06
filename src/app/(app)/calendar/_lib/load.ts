@@ -7,13 +7,13 @@ import type { InitialAvailability, InitialCalendar, InitialMine, CalView } from 
 import { canEditSettings, viewerRole } from "@/components/groups/helpers";
 import { isValidDate, monthGrid, todayIn, type DateISO, type EpochMs } from "@/lib/calendar";
 import { dataCtx } from "@/lib/data/context";
-import { openGroupAvailability } from "@/lib/data/services/availability";
-import { openGroupCalendar } from "@/lib/data/services/calendar";
+import type { GroupAvailabilityHandle } from "@/lib/data/services/availability";
+import type { GroupCalendarHandle } from "@/lib/data/services/calendar";
+import { openAvailabilityPage, openCalendarPage } from "@/lib/data/services/calendar-page";
 import { listMyAppointments } from "@/lib/data/services/appointments";
 import { listMyBusy } from "@/lib/data/services/busy";
-import { listMyGroups } from "@/lib/data/services/groups";
 import { readCookie } from "@/lib/auth/request";
-import { CURRENT_GROUP_COOKIE, chooseCalendarGroup } from "@/lib/shared/current-group-cookie";
+import { CURRENT_GROUP_COOKIE } from "@/lib/shared/current-group-cookie";
 import { fetchRange, type OwnBusy } from "@/components/calendar/model";
 import type { AppointmentDto } from "@/lib/data/serializers/appointments";
 import type { GroupIconKey } from "@/lib/shared/group-icons";
@@ -60,39 +60,34 @@ export async function loadCalendarPage(search: CalendarSearch): Promise<Calendar
   const nowMs = clock.now();
   const ctx = dataCtx(req, nowMs);
 
-  const { groups } = await listMyGroups(actor, ctx);
-  const first = groups[0];
-  if (!first) return { kind: "no-group" };
-  const pick = chooseCalendarGroup(
-    groups.map((g) => g.id),
-    search.g,
-    readCookie(req, CURRENT_GROUP_COOKIE),
-  );
-  const chosen = groups.find((g) => g.id === pick.gid) ?? first;
-  const { groupMissing, rememberGid } = pick;
-  const options = groups.map((g) => ({ id: g.id, name: g.name, memberCount: g.memberCount, icon: g.icon }));
   const view = VIEWS.find((v) => v === search.v) ?? "month";
+  const input = { g: search.g, rawCookie: readCookie(req, CURRENT_GROUP_COOKIE) };
+  // ?v=mine: busy ของฉัน + นัดที่ตอบ "ไป" ไม่ขึ้นต่อด่านกลุ่ม → เริ่มพร้อมกัน (แต่ละ service ตรวจสิทธิ์ของตัวเอง · allSettled ไม่โยน)
+  const mineP = view === "mine" ? Promise.allSettled([listMyBusy(actor, {}, ctx), listMyAppointments(actor, { rsvp: "going" }, ctx)]) : null;
 
-  // R7 B-2: ด่านสิทธิ์ครั้งเดียวคืน tz/myRole แล้ว load(range) อ่านสมาชิก ∥ busy (ไม่เรียก getGroup ซ้ำ)
-  let tz: string;
+  // P1/P2: listMyGroups ∥ ด่านกลุ่มที่น่าจะเลือก (เลือกจริงด้วย chooseCalendarGroup ใน service — ADR 0009 §5)
+  const page = view === "free" ? await openAvailabilityPage(actor, input, ctx) : await openCalendarPage(actor, input, ctx);
+  if (page.kind === "no-group") return { kind: "no-group" };
+  const { groups, choice, handle } = page;
+  const chosen = groups.find((g) => g.id === choice.gid) ?? groups[0]!;
+  const { groupMissing, rememberGid } = choice;
+  const options = groups.map((g) => ({ id: g.id, name: g.name, memberCount: g.memberCount, icon: g.icon }));
+
   let canEditWindow = false;
-  let loadFree: Awaited<ReturnType<typeof openGroupAvailability>>["load"] | null = null;
-  let loadMonth: Awaited<ReturnType<typeof openGroupCalendar>>["load"] | null = null;
-  try {
-    // ?v=mine: เปิดด่านสิทธิ์ของกลุ่ม (tz/role) แต่ไม่ load ปฏิทิน — ใช้ busy ของฉันแทน
-    const handle = view === "free" ? await openGroupAvailability(actor, chosen.id, ctx) : await openGroupCalendar(actor, chosen.id, ctx);
-    tz = handle.group.tz;
-    canEditWindow = canEditSettings(viewerRole(handle.group.myRole));
-    if (view === "free") loadFree = (handle as Awaited<ReturnType<typeof openGroupAvailability>>).load;
-    else loadMonth = (handle as Awaited<ReturnType<typeof openGroupCalendar>>).load;
-  } catch (e) {
-    if (e instanceof AppError && e.code === "NOT_FOUND") {
+  let loadFree: GroupAvailabilityHandle["load"] | null = null;
+  let loadMonth: GroupCalendarHandle["load"] | null = null;
+  if (!handle.ok) {
+    if (handle.error instanceof AppError && handle.error.code === "NOT_FOUND") {
       // เพิ่งถูกนำออก/กลุ่มถูกลบระหว่างทาง
       const today = todayIn("Asia/Bangkok", nowMs);
       return { kind: "ready", groups: options, gid: chosen.id, tz: "Asia/Bangkok", today, nowMs, date: today, view, groupMissing, rememberGid: null, dateGiven: false, canEditWindow: false, initial: { status: "gone" }, initialAvailability: view === "free" ? { status: "gone" } : null, initialMine: null };
     }
-    throw e;
+    throw handle.error;
   }
+  const tz = handle.value.group.tz;
+  canEditWindow = canEditSettings(viewerRole(handle.value.group.myRole));
+  if (view === "free") loadFree = (handle.value as GroupAvailabilityHandle).load;
+  else loadMonth = (handle.value as GroupCalendarHandle).load;
 
   const today = todayIn(tz, nowMs);
   const dateGiven = search.d !== undefined && isValidDate(search.d);
@@ -106,7 +101,7 @@ export async function loadCalendarPage(search: CalendarSearch): Promise<Calendar
   if (view === "mine") {
     initial = { status: "skipped" };
     // เหมือน GET /api/me/busy + GET /api/me/appointments?rsvp=going เดิม: นัด "ไป" ล้มเหลว → going:null (ไม่ทำให้รายการ busy หาย)
-    const [busy, going] = await Promise.allSettled([listMyBusy(actor, {}, ctx), listMyAppointments(actor, { rsvp: "going" }, ctx)]);
+    const [busy, going] = await mineP!;
     initialMine =
       busy.status === "fulfilled"
         ? { status: "ready", items: busy.value.busy as OwnBusy[], truncated: busy.value.truncated, going: going.status === "fulfilled" ? (going.value.appointments as AppointmentDto[]) : null }
