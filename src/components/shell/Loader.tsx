@@ -1,8 +1,8 @@
 import { Cat } from "@/components/brand";
 
 export interface LoaderProps {
-  /** page = ทั้งหน้า (แมว md กลางจอ) · inline = โหลดเฉพาะส่วน (แมว sm กลางพื้นที่ที่รอ) */
-  size?: "page" | "inline";
+  /** page = ทั้งหน้า (แมว md กลางจอ) · inline = โหลดเฉพาะส่วน (แมว sm กลางพื้นที่ที่รอ) · field = แทนช่องกรอก 1 ช่อง (แมว sm สูงเท่า --tap-lg) */
+  size?: "page" | "inline" | "field";
   /** ข้อความสำหรับ screen reader เท่านั้น (แปลแล้ว) — ไม่แสดงบนจอ */
   label: string;
   /** คงชื่อ testid เดิมของแต่ละจุด (เช่น cal-loading) ให้ e2e หาเจอ */

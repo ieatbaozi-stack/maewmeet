@@ -158,7 +158,7 @@ export function ShareSheet({ appointmentId, title, startAt, tz, myName, guestCou
             {t("share.link.label")}
           </p>
           {phase.kind === "loading" ? (
-            <Loader label={t("share.sheet.creating")} testId="share-creating" />
+            <Loader size="field" label={t("share.sheet.creating")} testId="share-creating" />
           ) : (
             <input
               className="input share-link-field"

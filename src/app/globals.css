@@ -441,8 +441,6 @@
   }
 }
 
-/* loading.tsx: แมวกลางพื้นที่ที่เหลือพอดี (ลบแถบแท็บล่าง + ระยะล่างของ .main) ไม่ทำให้เลื่อน · อยู่นอก @layer เพื่อชนะ .mm-loader[data-size="page"] ของ brand.css (ไม่อยู่ใน layer) */
-.main > .mm-loader.mm-loader-fill[data-size="page"] { min-height: calc(100dvh - var(--nav-h) - env(safe-area-inset-bottom) - var(--space-6)); }
 
 /* ---------- F1: crossfade สลับหน้า (React <ViewTransition> ใน src/app/(app)/template.tsx) · ค่าเวลาอยู่ที่นี่ที่เดียว ---------- */
 /* TabBar / TopBar: ชื่อของตัวเอง + ไม่มีแอนิเมชันของกลุ่ม → อยู่นิ่ง ไม่ถูก snapshot ไปกับ crossfade */
