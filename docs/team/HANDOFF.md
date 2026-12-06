@@ -1,7 +1,7 @@
 # HANDOFF — สถานะล่าสุดสำหรับเครื่องมือใดก็ได้ที่เพิ่งเปิด repo
 
-> อัปเดต: 2026-12-06 (เวลาไทย) โดย secretary (Claude Code · Claude Haiku 5.5) · ตรวจจาก `main` `ee6153f`, `git log`, `git tag`, `gh repo view`, `gh pr list`, `gh api …/automated-security-fixes`, `gh api …/dependabot/alerts`
-> **งานถัดไป (ยังไม่เริ่ม):** ลื่นขึ้น/เร็วขึ้น — ใบหลัก [GitHub Issue #67](https://github.com/ieatbaozi-stack/maewmeet/issues/67) · หน้าชี้ทาง [NEXT_PERF_BACKLOG.md](NEXT_PERF_BACKLOG.md) · repo เป็น **Public แล้ว** (2026-12-06) · **นโยบาย Dependabot: security updates + auto-merge patch/minor** (boss ตัดสิน 2026-12-06 · §4)
+> อัปเดต: 2026-12-07 (เวลาไทย) โดย secretary (Claude Code · Claude Haiku 5.5) · ตรวจจาก `main` `3ab17eb`, `git log`, `git tag`, `gh repo view`, `gh pr list`, `gh api …/automated-security-fixes`, `gh api …/dependabot/alerts`
+> **รอบที่กำลังทำ:** Perf/UX บน branch `feat/perf-ux` (ยังไม่ merge · ยังไม่มี PR · contract [PERF_UX_CONTRACT.md](../contracts/PERF_UX_CONTRACT.md)) — ใบหลัก [GitHub Issue #67](https://github.com/ieatbaozi-stack/maewmeet/issues/67) · หน้าชี้ทาง [NEXT_PERF_BACKLOG.md](NEXT_PERF_BACKLOG.md) · repo เป็น **Public แล้ว** (2026-12-06) · **นโยบาย Dependabot: security updates + auto-merge patch/minor** (boss ตัดสิน 2026-12-06 · §4)
 > **กติกา:** อัปเดตไฟล์นี้พร้อม PR งานหลัก · เมื่อ boss รัน `scripts/release.ts <ver>` สคริปต์จะขยับเลขรุ่นในไฟล์นี้ให้อัตโนมัติ (ไม่ต้องเปิด PR เอกสารตามหลัง release หรือ PR จด `/api/health`)
 
 ## 1. Production
@@ -34,6 +34,7 @@
 | #60 | Dependabot: `cross-spawn` 7.0.6 → 7.1.2 (dev) | MERGED (`66cfc4c`, 2026-12-01) · CI ฝั่ง PR เขียว · CI `main` run `46740891408` แดงจาก **เทสต์ไม่นิ่ง** `tests/e2e/r6e-loading.spec.ts:155` (379 ms < 385 ms) ไม่เกี่ยวกับ dependency — boss ตัดสินไม่รันซ้ำ (ประหยัดนาที) แก้ในรอบถัดไป |
 | #68 | `docs/next-perf-backlog`: ย้าย backlog Perf/UX ไปเป็น Issue #61–#67 + sync PROGRESS/HANDOFF | MERGED (`ee6153f`, 2026-12-06) · branch `docs/next-perf-backlog` ลบแล้ว (local+origin) |
 | #69 | Dependabot: `ws` 8.22.0 → 8.23.1 | CLOSED 2026-12-06 (ไม่ merge) เพราะซ้ำกับ branch `fix/deps-ws-minimatch` (`58a80ea` · ws 8.23.1 + override minimatch 11.0.10) · branch `dependabot/npm_and_yarn/ws-8.23.1` ถูกลบแล้ว (ตรวจ `gh api …/branches/…` = 404) |
+| #70 | `fix/deps-ws-minimatch`: Dependabot security auto-merge + ปิด alert ws #9 / minimatch #7·#8 + แก้เทสต์ไม่นิ่ง #64 | MERGED (`3ab17eb`, 2026-12-06 00:40:57 UTC) · issue #64 CLOSED · alert open = 0 (ตรวจ 2026-12-07) |
 
 - **backlog รอบ Perf/UX ย้ายไปเป็น GitHub Issue #61–#67** (2026-12-06) · #67 = ใบหลัก · [NEXT_PERF_BACKLOG.md](NEXT_PERF_BACKLOG.md) เป็นหน้าชี้ทางเท่านั้น
 - **release commit `0c96d98` `chore(release): v1.2.0`** (2026-11-25 21:31 +0700) → tag `v1.2.0` ชี้ที่ `0c96d98` (ไม่มี PR แยก)
@@ -57,15 +58,15 @@
 - ติดตั้ง **Node 24** และ **Python** บนเครื่อง (เทสต์ `tests/ops/health.test.ts` และ `tests/calendar/free-time.test.ts` ต้องใช้)
 - **repo เป็น Public แล้ว** (`gh repo view` = `PUBLIC`, 2026-12-06) — ไม่ต้องเปลี่ยน visibility อีก
 - **นโยบาย Dependabot (boss ตัดสิน 2026-12-06): security updates อัตโนมัติ + auto-merge patch/minor** — เปิด PR เฉพาะ security updates (`.github/dependabot.yml` · version updates ปิด) และ `.github/workflows/dependabot-auto-merge.yml` merge เอง (patch/minor) เมื่อ required checks ผ่านครบ · major ไม่ merge เอง (main รวบตอนต้นรอบงาน) · รายละเอียด `docs/OPERATIONS.md`
-- **สถานะ ณ 2026-12-06 (ตรวจ `gh api`):** repo **Public** · `allow_auto_merge = true` · `delete_branch_on_merge = true` · `automated-security-fixes` ยัง `enabled: false` → **จะเปิดคืนหลัง boss merge PR ของ branch `fix/deps-ws-minimatch`** (contract §4 S2) · ยังไม่ได้ยืนยันว่า Vercel deploy จาก commit ของ bot — ต้องดูหลัง Dependabot PR แรกถูก merge
-- **Dependabot alerts ยังเปิดอยู่** (ไม่ได้ปิด)
-- **alert ค้าง 3 รายการ** (ตรวจ `gh api …/dependabot/alerts?state=open` 2026-12-06): ws #9 (high) · minimatch #7 (high) · minimatch #8 (medium) — แก้ใน branch `fix/deps-ws-minimatch` (`58a80ea`) อยู่ในรอบ PR ของ branch นี้ (รอ boss merge)
+- **สถานะ (ตรวจ `gh api` 2026-12-07):** `automated-security-fixes` = `enabled: true` (เปิดคืนแล้ว) · `allow_auto_merge` / `delete_branch_on_merge` ตรวจล่าสุด 2026-12-06 · ยังไม่ได้ยืนยันว่า Vercel deploy จาก commit ของ bot — ต้องดูหลัง Dependabot PR แรกถูก merge
+- **Dependabot alerts open = 0** (ตรวจ 2026-12-07 · หลัง PR #70 merged) — alert เดิม 3 รายการ (ws #9 · minimatch #7/#8) ปิดแล้ว
 - **alert ใหม่ในอนาคต:** main รวบไปทำตอนต้นรอบงานที่วางแผน (ไม่เปิดรอบแยก) · ไม่ขอให้ boss ตรวจ PR ของ bot
 - workflow `ci` และ `keepalive` ยังเปิดอยู่ทั้งคู่ (keepalive ใช้ ~60 นาที/เดือน · `ci` รันเฉพาะเมื่อมี PR หรือ push `main`)
-- **CI `main` ที่แดงหลัง merge** มาจากเทสต์ไม่นิ่ง [#64](https://github.com/ieatbaozi-stack/maewmeet/issues/64) (`r6e-loading.spec.ts:155`) ไม่ใช่จาก dependency
+- **เทสต์ไม่นิ่ง #64** (`r6e-loading.spec.ts:155`) — issue CLOSED แก้ใน PR #70 · ผล CI ของ `3ab17eb` ยังไม่ได้ตรวจในรอบนี้
 
 ## 5. รอบปัจจุบัน
-- **ไม่มีรอบที่กำลังทำ** — โปรเจกต์พักอยู่ (maintenance mode) · v1.2.1 ออกแล้ว
+- **รอบที่กำลังทำ: Perf/UX** (branch `feat/perf-ux` จาก `main` `3ab17eb`) — ยังไม่มี PR · ลำดับถัดไป: qa ตรวจอิสระ → security ตรวจอิสระ (ระดับ B) → main เปิด PR → boss merge + ทดสอบ iPhone จริง · เลขรุ่นที่เสนอ v1.3.0 · สถานะละเอียดดู [PROGRESS.md](PROGRESS.md) หัวข้อ "รอบ Perf/UX"
+- โปรเจกต์ยังอยู่ในโหมดดูแล (maintenance mode) · v1.2.1 เป็นรุ่นล่าสุดที่ออกแล้ว
 - **งานถัดไปที่ boss จดไว้:** ลื่นขึ้น/เร็วขึ้นทั้งหน้าบ้านและหลังบ้าน โดยความถูกต้องและความปลอดภัยเท่าเดิม → **[GitHub Issue #67](https://github.com/ieatbaozi-stack/maewmeet/issues/67)** (ใบหลัก) · รายการย่อย #61–#66 · หน้าชี้ทาง [NEXT_PERF_BACKLOG.md](NEXT_PERF_BACKLOG.md) (ยังไม่มี contract · รายการที่ต้องให้ boss ตัดสินอยู่ที่ #66) · รวมแก้เทสต์ไม่นิ่ง `r6e-loading.spec.ts:155` (#64) ไว้ในรอบเดียวกัน
 - งานอื่นนอกจากนี้เกิดจากบั๊ก/security หรือที่ boss เห็นชอบแล้วเท่านั้น
 - **บทเรียนที่ยึดใช้:** PR จาก Antigravity ต้องตรวจว่าไม่ค้าง Draft ก่อนให้ boss merge · บน Windows รอ CI บน `main` เขียวแล้วค่อยออกรุ่น (ไม่ใช้ `--skip-gates` ถ้าไม่จำเป็น) · หลังรัน `scripts/release.ts` ต้อง `git push origin main` และ `git push origin vX.Y.Z` ครบทั้งสองคำสั่ง · ไม่เปิด PR เอกสารตามหลัง release และไม่เปิด PR จด `/api/health`
