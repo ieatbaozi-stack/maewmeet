@@ -14,8 +14,8 @@ export async function generateMetadata(): Promise<Metadata> {
 /** กลุ่ม (UX W9): รายการกลุ่ม · สร้างกลุ่ม · ใส่โค้ดเชิญ · คำเชิญตรงที่ค้าง */
 export default async function GroupsPage() {
   await requireUser();
-  const t = await getTranslations("nav");
-  const { groups, invites } = await loadGroupsTab();
+  // P2: แปลข้อความกับโหลดรายการกลุ่มไม่ขึ้นต่อกัน (ตรวจสิทธิ์ผ่านแล้วด้านบน)
+  const [t, { groups, invites }] = await Promise.all([getTranslations("nav"), loadGroupsTab()]);
   return (
     <>
       <Aurora intensity="soft" />

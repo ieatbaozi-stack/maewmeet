@@ -35,13 +35,14 @@ async function appOrigin(): Promise<string> {
 export default async function AppointmentPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
   const { id } = await params;
-  const view = await loadAppointmentView(id);
+  // P2: origin ของแอปไม่ขึ้นต่อข้อมูลนัด (ไม่ใช่ข้อมูลลับ) → คู่ขนานกับการโหลดนัด · สิทธิ์ตัดสินที่ loadAppointmentView เหมือนเดิม
+  const [view, origin] = await Promise.all([loadAppointmentView(id), appOrigin()]);
   if (view.viewerKind === "guest") {
     // R18 §S4: แขก — มุมมองแขก (ไม่มีลิงก์กลุ่ม/รายชื่อ/แก้ไข) · ข้อมูลที่แขกไม่ควรเห็นไม่ได้ถูกส่งมา
     return (
       <>
         <Aurora intensity="soft" />
-        <GuestAppointmentView initial={view.appointment} nowMs={clock.now()} appOrigin={await appOrigin()} />
+        <GuestAppointmentView initial={view.appointment} nowMs={clock.now()} appOrigin={origin} />
       </>
     );
   }
@@ -53,7 +54,7 @@ export default async function AppointmentPage({ params }: { params: Promise<{ id
         initial={appointment}
         me={{ userId: user.id, displayName: user.displayName, ...(appointment.myAppearance ?? memberAppearance(appointment.groupId, user.id)) }}
         nowMs={clock.now()}
-        appOrigin={await appOrigin()}
+        appOrigin={origin}
       />
     </>
   );

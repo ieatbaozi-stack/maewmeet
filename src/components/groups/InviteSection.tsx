@@ -48,6 +48,7 @@ export function InviteSection({ groupId, groupName, invites, seesOthers, notify 
   const directs = invites.filter((i) => i.kind === "direct");
 
   async function createCode() {
+    if (creating) return; // F2: กันกดซ้ำระหว่างรอ
     setCreating(true);
     setCreateError(null);
     notify(null);
@@ -82,6 +83,7 @@ export function InviteSection({ groupId, groupName, invites, seesOthers, notify 
   }
 
   async function revoke(inv: InviteDto) {
+    if (revokeBusy) return; // F2: กันกดซ้ำระหว่างรอ
     setRevokeBusy(true);
     setRevokeError(null);
     const res = await callApi(`/api/groups/${groupId}/invites/${inv.id}`, { method: "DELETE" });
