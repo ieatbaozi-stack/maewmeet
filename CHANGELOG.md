@@ -18,6 +18,9 @@
 - ออกจากระบบ/ออกจากทุกเครื่องนำทางแบบเต็มหน้า (`window.location.replace("/login")`) เพื่อล้าง router cache และหน่วยความจำฝั่ง client — กด Back แล้วไม่เห็นข้อมูลคนเดิม
 - Dependabot ดูแลตัวเอง: เปิด PR เฉพาะ security updates (รวมกลุ่มต่อ ecosystem · `npm` + `github-actions`) และ workflow `dependabot-auto-merge` เปิด auto-merge เฉพาะ patch/minor เมื่อ required checks ผ่านครบ · major ไม่ merge เอง · แทนนโยบายปิด Dependabot ถาวรเดิม (ดู `docs/OPERATIONS.md`)
 
+### Fixed
+- หน้ากลุ่มและหน้านัดแสดงหน้า "ไม่พบ" เองแทนการโยน `notFound()` ใต้ `loading.tsx` — แก้ page error เป็นพักๆ (React #419) ที่เจอบนหน้ากลุ่มหลังโอน/ถอดแอดมิน, กลุ่มที่ไม่มีอยู่ และหน้ารายละเอียดนัด
+
 ### Security
 - ขยับ `ws` เป็น 8.23.1 (Dependabot #9 · high · runtime ผ่าน `@libsql/client`) และ override `minimatch` ของ lint เป็น 11.0.10 (Dependabot #7, #8 · dev เท่านั้น)
 
