@@ -15,6 +15,7 @@
 8. Schema เปลี่ยนด้วย migration แบบมีเวอร์ชัน (Drizzle) เท่านั้น · ห้ามเดาข้อมูลในฐานจริง
 9. เวลา/วันที่: เก็บ UTC + วันที่ท้องถิ่นแยก (ดีฟอลต์ Asia/Bangkok) ใช้ `src/lib/calendar` เท่านั้น ห้ามคำนวณวันด้วย string/`new Date()`
 10. ส่งงานเป็น PR แล้วหยุด: ทำบน branch แยก · ห้ามทำ/commit/push บน `main` · ห้าม merge PR เอง · ห้ามสร้าง tag/release — boss merge และออกรุ่นเอง
+   - **ข้อยกเว้น (boss ตัดสิน 2026-12-06):** PR ของ Dependabot (security update · patch/minor) merge อัตโนมัติด้วย `.github/workflows/dependabot-auto-merge.yml` เมื่อ required checks ผ่านครบ · agent ยังห้าม merge PR ของตัวเอง และห้ามขอให้ boss review/merge PR ของ bot · งานที่ boss สั่ง boss review + merge เองเหมือนเดิม
 
 UI มี 2 ภาษา (ไทย/อังกฤษ) × 2 ธีม (สว่าง/มืด) — ห้าม hard-code ข้อความในคอมโพเนนต์ ทั้งสองภาษาต้องเป็นธรรมชาติ ไม่แปลตรงตัว (ดู [docs/design/UI_DIRECTION.md](docs/design/UI_DIRECTION.md))
 

@@ -1,0 +1,35 @@
+# Dependabot — เจ้าของ: OPS (#10) · นโยบาย: docs/contracts/DEPENDABOT_AUTOMERGE_CONTRACT.md · docs/OPERATIONS.md
+#
+# เปิด PR เฉพาะ "security updates" เท่านั้น:
+# - open-pull-requests-limit: 0 ปิด version updates ของ ecosystem นั้น ส่วน security updates มีเพดานคงที่ 10 PR แยกต่างหาก
+#   และตั้งค่าด้วย open-pull-requests-limit ไม่ได้ (เอกสาร GitHub: dependabot-options-reference → open-pull-requests-limit)
+# - groups (applies-to: security-updates) รวมทุก package ของ ecosystem เป็น PR เดียว
+# - PR ที่ผ่าน CI ครบและเป็น patch/minor จะถูก merge โดย .github/workflows/dependabot-auto-merge.yml · major ไม่ merge เอง
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: 'fix(deps)'
+      prefix-development: 'chore(deps)'
+    groups:
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - '*'
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: 'chore(deps)'
+    groups:
+      actions-security:
+        applies-to: security-updates
+        patterns:
+          - '*'

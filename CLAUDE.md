@@ -19,6 +19,7 @@
 8. **Schema เปลี่ยนด้วย migration แบบมีเวอร์ชันเท่านั้น** · ห้ามเดาข้อมูลในฐานจริง
 9. **เวลา/วันที่**: เก็บ UTC + วันที่ท้องถิ่นแยก (ดีฟอลต์ Asia/Bangkok) ห้ามคำนวณวันด้วย string/`new Date()` มั่ว ใช้ lib กลาง `src/lib/calendar` (เจ้าของ: platform)
 10. **ส่งงานเป็น PR · ไม่ merge เอง · ไม่ออกรุ่นเอง** — agent ทำงานบน branch แยก (ห้ามทำ/commit บน `main`) → push **เฉพาะ branch นั้น** → เปิด PR เข้า `main` แล้ว**หยุด** · ห้าม push เข้า `main` · ห้าม merge PR เอง · ห้ามสร้าง tag/release — boss ตรวจและกด Merge เอง · boss รัน release (`npx tsx scripts/release.ts <เลข>`) + push tag เอง (agent เสนอเลขเวอร์ชันได้) · คำอธิบาย PR ต้องมีสรุปสั้นๆ: เปลี่ยนอะไร · ผลเทสต์จริง (คำสั่ง + ผลลัพธ์) · ผลตรวจจากผู้ตรวจอิสระ (กฎข้อ 5) (boss เลือก 2026-11-01 แทนวิธี git bundle เดิม)
+  - **ข้อยกเว้น (boss ตัดสิน 2026-12-06):** PR ของ Dependabot (security update · patch/minor) merge อัตโนมัติด้วย `.github/workflows/dependabot-auto-merge.yml` เมื่อ required checks ผ่านครบ · agent ยังห้าม merge PR ของตัวเอง และห้ามขอให้ boss review/merge PR ของ bot · งานที่ boss สั่ง boss review + merge เองเหมือนเดิม
 
 ## วิธีใช้ทีม agent (บังคับ)
 - main = **ผู้ประสานงาน (Orchestrator) เท่านั้น**: คุยกับ boss · เขียน contract · เลือก agent · ส่งงาน · รวมผล · เปิด PR — **main ไม่แก้ไฟล์/เขียนโค้ดเอง** แม้งานเล็ก · **ข้อยกเว้นเดียว:** main เป็นเจ้าของ `docs/contracts/*_CONTRACT.md` และ `docs/prd/**` (แถว #1 ใน docs/team/TEAM.md) เขียนเองได้ เพราะ contract คือใบสั่งงานที่ boss อนุมัติ · ไฟล์อื่นทั้งหมด main ไม่แก้เอง

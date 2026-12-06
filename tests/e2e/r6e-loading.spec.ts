@@ -137,8 +137,10 @@ test.describe('R6E-10 โหลดลื่น', () => {
       await route.fulfill({ response: res });
     });
     await a.evaluate(() => {
-      const w = window as unknown as { __skel: { on: number; off: number } };
-      w.__skel = { on: 0, off: 0 };
+      const w = window as unknown as { __skel: { on: number; off: number; click: number } };
+      w.__skel = { on: 0, off: 0, click: 0 };
+      // เวลาคลิก (capture) = ขอบเริ่มที่แน่นอน: since ของ useMinSkeleton ตั้งหลังคลิกเสมอ
+      document.addEventListener('click', () => { w.__skel.click = performance.now(); }, { capture: true, once: true });
       const probe = () => {
         const n = performance.now();
         const present = !!document.querySelector('[data-testid="cal-loading"]');
@@ -149,10 +151,15 @@ test.describe('R6E-10 โหลดลื่น', () => {
     });
     await a.getByTestId('cal-next').click();
     await expect(a.getByTestId('cal-loading')).toHaveCount(0, { timeout: 8000 });
-    const { on, off } = await a.evaluate(() => (window as unknown as { __skel: { on: number; off: number } }).__skel);
+    const { on, off, click } = await a.evaluate(() => (window as unknown as { __skel: { on: number; off: number; click: number } }).__skel);
     expect(on, 'เห็น skeleton').toBeGreaterThan(0);
-    // จาก "ใน DOM" ถึง "หาย" ≥ ~390 ms (400 ms นับจากเริ่มโหลด · เผื่อ 10 ms ที่ DOM ขึ้นช้ากว่าจุดเริ่ม) — ขอบล่างเท่านั้น ไม่ขึ้นกับความช้าของเครื่อง
-    expect(off - on, 'skeleton ค้างครบ 250 ms หลังเริ่มเห็น').toBeGreaterThanOrEqual(385);
+    expect(click, 'จับเวลาคลิกได้').toBeGreaterThan(0);
+    // useMinSkeleton: skeleton อยู่ใน DOM ตั้งแต่เริ่มโหลด (since) และหายไม่ก่อน since + 150 (delay) + 250 (ขั้นต่ำ R15a) = 400 ms
+    // since เกิดหลังคลิกเสมอ → "คลิก → หาย" ≥ 400 ms แน่นอนเชิงตรรกะ (timer ไม่ยิงก่อนเวลา · MutationObserver รายงานหลังการลบจริง)
+    // ความช้าของ CI ทำให้ค่านี้ "มากขึ้น" เท่านั้น ไม่ทำให้น้อยลง · เดิมวัด "on → off" แต่ on มาจาก MutationObserver ที่ช้ากว่า since ได้
+    // (CI ได้ 379 ms, #64) จึงคลาดลง · ลบ 5 ms เผื่อ Date.now (ของแอป) กับ performance.now (ของเทสต์) คนละนาฬิกา/ความละเอียด
+    // ถ้า skeleton ค้างน้อยกว่าขั้นต่ำ (เช่น 250 → 100) off - click จะ ≈ 200-250 ms → ล้ม
+    expect(off - click, 'skeleton ค้างครบ 150 + 250 ms นับจากคลิก').toBeGreaterThanOrEqual(395);
     await a.unroute((u) => /^\/api\/groups\/[^/]+\/calendar$/.test(u.pathname));
   });
 

@@ -7,6 +7,12 @@
 
 ## [Unreleased]
 
+### Security
+- ขยับ `ws` เป็น 8.23.1 (Dependabot #9 · high · runtime ผ่าน `@libsql/client`) และ override `minimatch` ของ lint เป็น 11.0.10 (Dependabot #7, #8 · dev เท่านั้น)
+
+### Changed
+- Dependabot ดูแลตัวเอง: เปิด PR เฉพาะ security updates (รวมกลุ่มต่อ ecosystem · `npm` + `github-actions`) และ workflow `dependabot-auto-merge` เปิด auto-merge เฉพาะ patch/minor เมื่อ required checks ผ่านครบ · major ไม่ merge เอง · แทนนโยบายปิด Dependabot ถาวรเดิม (ดู `docs/OPERATIONS.md`)
+
 ## [1.2.1] - 2026-11-30
 
 ### Fixed
