@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { failureText } from "@/components/auth/errors";
 import { Icon } from "@/components/icons/Icon";
 import type { Paged } from "./usePaged";
+import { Loader } from "@/components/shell/Loader";
 
 /** มุมมองอ่านอย่างเดียวของรายการ (ไม่ผูกชนิดแถว) */
 type ListView = Pick<Paged<unknown>, "status" | "failure" | "reload" | "nextCursor" | "moreBusy" | "moreFailure" | "loadMore"> & { items: readonly unknown[] };
@@ -76,13 +77,7 @@ export function AdminListState({ list, emptyTitle, emptyBody }: { list: ListView
   const t = useTranslations();
   if (list.status === "loading") {
     return (
-      <div className="admin-loading" aria-busy="true">
-        <div className="skeleton skeleton-req" />
-        <div className="skeleton skeleton-req" />
-        <p className="loading-note" role="status">
-          {t("states.loading")}
-        </p>
-      </div>
+      <Loader label={t("states.loaderLabel")} testId="admin-loading" />
     );
   }
   if (list.status === "error" && list.failure) {

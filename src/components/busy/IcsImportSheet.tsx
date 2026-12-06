@@ -10,6 +10,7 @@ import { Name } from "@/components/Name";
 import { BusyButton } from "@/components/shell/BusyButton";
 import { Sheet } from "@/components/shell/Sheet";
 import { icsBulkActionDisabled, initialIcsSelection } from "./ics-import-model";
+import { Loader } from "@/components/shell/Loader";
 import {
   ICS_IMPORT_DEFAULT_WINDOW_DAYS,
   ICS_IMPORT_MAX_BYTES,
@@ -318,9 +319,7 @@ export function IcsImportSheet({ onClose, onImported }: IcsImportSheetProps) {
             {windowPicker}
 
             {loading ? (
-              <div className="ics-loading small muted" role="status" data-testid="ics-preview-loading">
-                {t("busy.import.loading")}
-              </div>
+              <Loader label={t("busy.import.loading")} testId="ics-preview-loading" />
             ) : null}
 
             <div className="ics-summary" role="status" data-testid="ics-preview-summary">

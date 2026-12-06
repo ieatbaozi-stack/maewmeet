@@ -52,8 +52,8 @@
 .cal-who .you { margin-left: var(--space-1); }
 .cal-note { margin-top: var(--space-2); font-size: var(--text-sm); color: var(--ink-muted); }
 
-/* โหลด: ช่องวันเป็นกล่องนิ่ง */
-.cal-cell.is-skeleton { background: var(--skeleton); min-height: var(--cell-h); }
+/* โหลด: ช่องวันว่างโปร่ง (ไม่มีกล่อง) จองที่ไว้เท่าของจริงไม่ให้เลย์เอาต์ขยับ · แมวโหลดอยู่ใต้ตาราง */
+.cal-cell.is-pending { background: transparent; border-color: transparent; min-height: var(--cell-h); }
 
 /* ---------- มุมมองวัน: แถบเวลา ---------- */
 .cal-day-head { display: flex; align-items: center; gap: var(--space-1); margin: var(--space-3) 0 var(--space-1); }

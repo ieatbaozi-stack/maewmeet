@@ -7,6 +7,7 @@ import { failureText } from "@/components/auth/errors";
 import { Icon } from "@/components/icons/Icon";
 import { Sheet } from "@/components/shell/Sheet";
 import { Name } from "@/components/Name";
+import { Loader } from "@/components/shell/Loader";
 import { deviceLabel, regionName } from "@/i18n/auth-messages";
 
 interface ResetItem {
@@ -103,13 +104,7 @@ export function PinResetList() {
       ) : null}
 
       {load.kind === "loading" ? (
-        <div className="admin-loading" aria-busy="true">
-          <div className="skeleton skeleton-req" />
-          <div className="skeleton skeleton-req" />
-          <p className="loading-note" role="status">
-            {t("states.loading")}
-          </p>
-        </div>
+        <Loader label={t("states.loaderLabel")} testId="admin-loading" />
       ) : null}
 
       {load.kind === "error" ? (

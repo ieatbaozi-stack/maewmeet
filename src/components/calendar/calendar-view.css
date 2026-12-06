@@ -110,8 +110,6 @@
 .cal-mine-count { margin-top: var(--space-3); }
 .cal-main .alert-warn { margin-top: var(--space-3); }
 .cal-empty-day { margin-top: var(--space-4); }
-.cal-load-note { margin-top: var(--space-3); }
-.cal-skel { height: calc(var(--space-7) * 1.5); margin-top: var(--space-4); }
 .cal-retry { margin-top: var(--space-3); }
 .alert-warn .link-btn { display: inline-flex; margin-top: var(--space-1); color: var(--warn-ink); font-weight: var(--weight-semibold); text-decoration: underline; text-underline-offset: var(--space-1); }
 
@@ -159,7 +157,6 @@
 .ics-skipped-chevron { flex: none; transition: transform var(--dur-fast) var(--ease-out); }
 .ics-skipped[open] .ics-skipped-chevron { transform: rotate(90deg); }
 .ics-skipped-list { margin: var(--space-2) 0 0; padding-left: var(--space-5); display: grid; gap: var(--space-1); font-size: var(--text-sm); color: var(--ink-muted); }
-.ics-loading { padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--surface-2); }
 .ics-empty { padding: var(--space-5) var(--space-3); text-align: center; border-radius: var(--radius-sm); background: var(--surface-2); }
 .ics-bulk-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .ics-items { list-style: none; margin: 0; padding: 0; border: var(--border) solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }

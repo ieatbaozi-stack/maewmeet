@@ -6,7 +6,8 @@ import { startTransition, useEffect, useMemo, useRef, useState, useSyncExternalS
 import { useLocale, useTranslations } from "next-intl";
 import { callApi } from "@/components/auth/api";
 import { rememberGroup } from "./RememberGroup";
-import { useMinSkeleton } from "@/components/shell/useMinSkeleton";
+import { Loader } from "@/components/shell/Loader";
+import { useLoaderHold } from "@/components/shell/useLoaderHold";
 import { markFreeSeen } from "@/components/groups/free-seen";
 import { GoingList } from "./GoingList";
 import { callApiFull } from "@/components/appointments/api";
@@ -274,9 +275,9 @@ export function CalendarView({ groups, gid, tz, userId, initialToday, initialNow
 
   // ───────── ค่าที่คำนวณจากข้อมูล ─────────
   const loading = cal.key !== calKey;
-  // R15a §1.4: skeleton ที่ขึ้นแล้วค้างอย่างน้อย 250 ms (มุมมองเดือน/วัน/ของฉัน)
-  const calSkel = useMinSkeleton(loading && (view === "month" || view === "day"));
-  const mineSkel = useMinSkeleton(view === "mine" && (!mine || mine.key !== mineKey));
+  // L3: แมวที่โผล่แล้วค้างอย่างน้อย --loader-hold (มุมมองเดือน/วัน/ของฉัน)
+  const calSkel = useLoaderHold(loading && (view === "month" || view === "day"));
+  const mineSkel = useLoaderHold(view === "mine" && (!mine || mine.key !== mineKey));
   const calLoading = loading || calSkel;
   const ready = !loading && cal.status === "ready" ? cal.data : null;
   const avLoading = av === null || av.key !== avKey;
@@ -531,14 +532,7 @@ export function CalendarView({ groups, gid, tz, userId, initialToday, initialNow
       showFab = false;
       showTopActions = false;
       body = (
-        <div aria-busy="true" data-testid="cal-loading">
-          <div className="skeleton cal-skel" />
-          <div className="skeleton cal-skel" />
-          <div className="skeleton cal-skel" />
-          <p className="loading-note" role="status">
-            {t("busy.mine.loading")}
-          </p>
-        </div>
+        <Loader label={t("busy.mine.loading")} testId="cal-loading" />
       );
     } else if (mine.status === "error") {
       showFab = false;
@@ -637,13 +631,7 @@ export function CalendarView({ groups, gid, tz, userId, initialToday, initialNow
       showFab = false;
       showTopActions = false;
       body = (
-        <div aria-busy="true" data-testid="cal-loading">
-          <div className="skeleton cal-skel" />
-          <div className="skeleton cal-skel" />
-          <p className="loading-note" role="status">
-            {t("calendar.loading")}
-          </p>
-        </div>
+        <Loader label={t("calendar.loading")} testId="cal-loading" />
       );
     } else {
       body = dayPanel;
@@ -671,9 +659,7 @@ export function CalendarView({ groups, gid, tz, userId, initialToday, initialNow
             {nav}
             <MonthGrid model={month} monthTitle={monthTitle} members={members} busyByDate={busyByDate} selected={wide ? selected : null} loading={calLoading} onSelect={onCell} />
             {calLoading ? (
-              <p className="loading-note cal-load-note" role="status" data-testid="cal-loading">
-                {t("calendar.loading")}
-              </p>
+              <Loader label={t("calendar.loading")} testId="cal-loading" />
             ) : (
               <>
                 {ready && ready.busy.length === 0 && !solo ? (

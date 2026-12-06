@@ -9,7 +9,6 @@ import { PinPad } from "@/components/auth/PinPad";
 import { useCountdown } from "@/components/auth/useCountdown";
 import { Icon } from "@/components/icons/Icon";
 import { postAuthDestination, withNext } from "@/components/share/model";
-import { signalNavStart } from "@/components/shell/nav-start";
 import { lockedMessage, messageRefOf } from "@/i18n/auth-messages";
 
 export type ResetBanner = { status: "pending" } | { status: "approved"; expiresAt: number } | null;
@@ -45,7 +44,6 @@ export function LoginForm({ reset, next = "/" }: { reset: ResetBanner; /** R18 �
     const res = await callApi<LoginResponse>("/api/auth/login", { body: { username: username.trim(), pin: fullPin } });
     if (res.ok) {
       const dest = postAuthDestination(res.data.user.mustChangePin, next);
-      signalNavStart(dest);
       router.replace(dest);
       router.refresh();
       return; // ค้างสถานะ busy จนกว่าหน้าจะเปลี่ยน

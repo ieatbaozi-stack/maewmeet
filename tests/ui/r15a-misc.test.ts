@@ -1,9 +1,8 @@
-// R15a §1.4 — ขั้น 3 ของแถบขั้นตอน (freeSeen + localStorage) · NavProgress ตอน router.push · skeleton ค้าง ≥ 250 ms
+// R15a §1.4 — ขั้น 3 ของแถบขั้นตอน (freeSeen + localStorage) · แมวโหลดค้างขั้นต่ำ (Perf/UX L3: แทน skeleton ค้าง 250 ms เดิม)
 import { beforeEach, describe, expect, it } from 'vitest';
 import { freeSeenKey, markFreeSeen, readFreeSeen, resetFreeSeenMemory, subscribeFreeSeen } from '@/components/groups/free-seen';
 import { computeSteps } from '@/components/groups/steps-model';
-import { isPathChange } from '@/components/shell/nav-start';
-import { SKELETON_DELAY_MS, SKELETON_MIN_MS, skeletonHoldUntil } from '@/components/shell/useMinSkeleton';
+import { LOADER_DELAY_MS, LOADER_HOLD_MS, loaderHoldUntil } from '@/components/shell/useLoaderHold';
 
 const states = (r: ReturnType<typeof computeSteps>) => r.steps.map((s) => s.state);
 
@@ -90,35 +89,21 @@ describe('free-seen (localStorage ครอบ try/catch)', () => {
   });
 });
 
-describe('isPathChange (NavProgress ตอน router.push)', () => {
-  const cur = { origin: 'https://mm.test', pathname: '/groups' };
-  it('หน้าอื่นในโดเมนเดียวกัน = เปลี่ยนหน้า', () => {
-    expect(isPathChange('/groups/abc', cur)).toBe(true);
-    expect(isPathChange('https://mm.test/appointments/1', cur)).toBe(true);
+describe('แมวโหลดค้างขั้นต่ำ (loaderHoldUntil · Perf/UX L3)', () => {
+  it('ค่าตั้งต้นตรง tokens: โผล่หลัง 200 ms แล้วค้าง 300 ms', () => {
+    expect(LOADER_DELAY_MS).toBe(200);
+    expect(LOADER_HOLD_MS).toBe(300);
   });
-  it('pathname เดิม (เปลี่ยนแค่ query/hash) หรือโดเมนอื่น หรือ href พัง = ไม่เริ่ม', () => {
-    expect(isPathChange('/groups?x=1', cur)).toBe(false);
-    expect(isPathChange('/groups#a', cur)).toBe(false);
-    expect(isPathChange('https://evil.test/other', cur)).toBe(false);
-    expect(isPathChange('http://[bad', cur)).toBe(false);
+  it('โหลดเสร็จก่อนแมวโผล่ (≤ 200 ms) = ไม่ต้องค้าง (ไม่เคยเห็น)', () => {
+    expect(loaderHoldUntil(1000, 1100)).toBe(0);
+    expect(loaderHoldUntil(1000, 1200)).toBe(0);
   });
-});
-
-describe('skeleton ค้างอย่างน้อย 250 ms (skeletonHoldUntil)', () => {
-  it('ค่าตั้งต้น: เห็นหลัง 150 ms แล้วค้าง 250 ms', () => {
-    expect(SKELETON_DELAY_MS).toBe(150);
-    expect(SKELETON_MIN_MS).toBe(250);
+  it('เสร็จหลังแมวโผล่แต่ยังไม่ครบ 300 ms → ค้างจนถึง since+200+300', () => {
+    expect(loaderHoldUntil(1000, 1250)).toBe(1500);
+    expect(loaderHoldUntil(1000, 1201)).toBe(1500);
   });
-  it('โหลดเสร็จก่อน skeleton ขึ้น (≤ 150 ms) = ไม่ต้องค้าง (ไม่เคยเห็น)', () => {
-    expect(skeletonHoldUntil(1000, 1100)).toBe(0);
-    expect(skeletonHoldUntil(1000, 1150)).toBe(0);
-  });
-  it('เสร็จหลัง skeleton ขึ้นแต่ยังไม่ครบ 250 ms → ค้างจนถึง since+150+250', () => {
-    expect(skeletonHoldUntil(1000, 1200)).toBe(1400);
-    expect(skeletonHoldUntil(1000, 1151)).toBe(1400);
-  });
-  it('เห็นครบ 250 ms แล้ว = ไม่ค้างต่อ', () => {
-    expect(skeletonHoldUntil(1000, 1400)).toBe(0);
-    expect(skeletonHoldUntil(1000, 5000)).toBe(0);
+  it('เห็นครบ 300 ms แล้ว = ไม่ค้างต่อ', () => {
+    expect(loaderHoldUntil(1000, 1500)).toBe(0);
+    expect(loaderHoldUntil(1000, 5000)).toBe(0);
   });
 });

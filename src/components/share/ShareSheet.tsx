@@ -8,7 +8,7 @@ import { Icon } from "@/components/icons/Icon";
 import { withNames } from "@/components/Name";
 import { whenLabel } from "@/components/notifications/model";
 import { Sheet } from "@/components/shell/Sheet";
-import { Spinner } from "@/components/shell/Spinner";
+import { Loader } from "@/components/shell/Loader";
 import type { CalendarLocale } from "@/lib/calendar";
 import type { ShareLinkDto } from "@/lib/data/serializers/share";
 import { guestLimit, othersLinks, shareErrorKey, type ShareLinkLike } from "./model";
@@ -158,10 +158,7 @@ export function ShareSheet({ appointmentId, title, startAt, tz, myName, guestCou
             {t("share.link.label")}
           </p>
           {phase.kind === "loading" ? (
-            <div className="input share-skeleton" role="status" data-testid="share-creating">
-              <Spinner />
-              <span className="muted">{t("share.sheet.creating")}</span>
-            </div>
+            <Loader label={t("share.sheet.creating")} testId="share-creating" />
           ) : (
             <input
               className="input share-link-field"

@@ -5,7 +5,8 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Cat } from "@/components/brand";
 import { Icon } from "@/components/icons/Icon";
-import { useMinSkeleton } from "@/components/shell/useMinSkeleton";
+import { Loader } from "@/components/shell/Loader";
+import { useLoaderHold } from "@/components/shell/useLoaderHold";
 import { withNames } from "@/components/Name";
 import type { AppointmentDto } from "@/lib/data/serializers/appointments";
 import { APPOINTMENT_MAX_ACTIVE_PER_GROUP } from "@/lib/shared/limits";
@@ -46,7 +47,7 @@ export function AppointmentList({ groupId, groupName, memberCount, tz, userId, n
   });
 
   const cur = data[tab];
-  const listSkel = useMinSkeleton(cur === null || cur.status === "loading");
+  const listSkel = useLoaderHold(cur === null || cur.status === "loading");
 
   async function load(which: ListTab, cursor: string | null) {
     const append = cursor !== null;
@@ -115,14 +116,7 @@ export function AppointmentList({ groupId, groupName, memberCount, tz, userId, n
         ) : null}
 
         {cur === null || cur.status === "loading" || listSkel ? (
-          <div aria-busy="true">
-            <div className="skeleton" style={{ height: "calc(var(--space-7) * 2)", marginBottom: "var(--space-2)" }} />
-            <div className="skeleton" style={{ height: "calc(var(--space-7) * 2)" }} />
-            <p className="loading-note" role="status">
-              <Icon name="refresh-cw" size="sm" />
-              <span>{t("appointments.list.loading")}</span>
-            </p>
-          </div>
+          <Loader label={t("appointments.list.loading")} testId="appt-list-loading" />
         ) : cur.status === "error" ? (
           <>
             <div className="alert" role="alert" data-testid="appt-list-error">

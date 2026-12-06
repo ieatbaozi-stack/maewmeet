@@ -8,7 +8,6 @@ import { Icon } from "@/components/icons/Icon";
 import { isForbiddenPin, isValidUsername, normalizeUsername, DISPLAY_NAME_MAX } from "@/lib/auth/pin-rules";
 import { callApi } from "./api";
 import { failureText } from "./errors";
-import { signalNavStart } from "@/components/shell/nav-start";
 import { PinPad } from "./PinPad";
 import { withNext } from "@/components/share/model";
 import { safeNext } from "@/lib/shared/safe-next";
@@ -68,7 +67,6 @@ export function SignupForm({ next: nextDest = "/" }: { /** R18 §S3: ปลา�
     });
     if (res.ok) {
       const dest = safeNext(nextDest);
-      signalNavStart(dest);
       router.replace(dest);
       router.refresh();
       return;

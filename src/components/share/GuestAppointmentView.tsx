@@ -18,7 +18,6 @@ import { Icon } from "@/components/icons/Icon";
 import { Name, withNames } from "@/components/Name";
 import { MapAppLinks, OpenInMaps } from "@/components/places/MapAppLinks";
 import { mapOpenLink } from "@/components/places/map-model";
-import { signalNavStart } from "@/components/shell/nav-start";
 import type { CalendarLocale } from "@/lib/calendar";
 import type { GuestAppointmentDto } from "@/lib/data/serializers/share";
 import { applyGuestAnswer, guestRsvpClosed } from "./model";
@@ -111,7 +110,6 @@ export function GuestAppointmentView({ initial, nowMs, appOrigin }: GuestAppoint
     const res = await callApiFull<{ left: true }>(guestApi, { method: "DELETE" });
     if (res.ok) {
       setFlash({ key: "guest.leave.done", values: {} });
-      signalNavStart("/");
       router.replace("/");
       router.refresh();
       return; // ค้างสถานะ busy จนกว่าหน้าจะเปลี่ยน

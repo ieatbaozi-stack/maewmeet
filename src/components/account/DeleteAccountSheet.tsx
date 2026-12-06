@@ -1,13 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { PinPad } from "@/components/auth/PinPad";
 import { Icon } from "@/components/icons/Icon";
 import { Name } from "@/components/Name";
-import { signalNavStart } from "@/components/shell/nav-start";
 import { Sheet } from "@/components/shell/Sheet";
 import { normalizeUsername } from "@/lib/auth/pin-rules";
 import { callApiRaw } from "./api";
@@ -28,7 +26,6 @@ const KEEP = ["appointments", "audit"] as const;
 export function DeleteAccountSheet({ username, onClose }: { username: string; onClose: () => void }) {
   const t = useTranslations();
   const id = useId();
-  const router = useRouter();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const [step, setStep] = useState<Step>({ kind: "info" });
   const [pin, setPin] = useState("");
@@ -40,9 +37,8 @@ export function DeleteAccountSheet({ username, onClose }: { username: string; on
   const [error, setError] = useState<string | null>(null);
 
   function toLogin() {
-    signalNavStart("/login"); // R16 U3: แถบ progress ขึ้นตอนลบบัญชี
-    router.replace("/login");
-    router.refresh();
+    // P3 (#63): นำทางเต็มหน้า — router cache/หน่วยความจำฝั่ง client ของคนเดิมหายหมด (กด Back แล้วไม่เห็นข้อมูลเดิม)
+    window.location.replace("/login");
   }
 
   async function submit(value: string) {
