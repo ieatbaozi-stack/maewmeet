@@ -87,3 +87,35 @@ npm ls ws minimatch                               → ws@8.23.1 · minimatch@11.
 gh api repos/ieatbaozi-stack/maewmeet/dependabot/alerts (open)
                                                   → #9 ws high (fix 8.23.0) · #8 minimatch medium (11.0.8) · #7 minimatch high (11.0.7)
 ```
+
+---
+
+## รอบ 2 — ตรวจซ้ำ M1 (2026-12-06 · HEAD `ea84cd0`)
+
+- ขอบเขต: `git show ea84cd0` (ops · `fix(ci): disable auto-merge when a Dependabot PR becomes major (security M1)`) + อ่าน `.github/workflows/dependabot-auto-merge.yml` ทั้งไฟล์ใหม่ + บรรทัดที่แก้ใน `docs/OPERATIONS.md`
+
+| ข้อ | ผล | หลักฐาน |
+|---|---|---|
+| 🟡 M1 major ที่มาทีหลังยัง auto-merge | **ปิดแล้ว (PASS)** | 📖 `dependabot-auto-merge.yml:39` step major รัน `gh pr merge --disable-auto "$PR_URL" \|\| true` **ก่อน** `gh pr comment` · ทำงานทุกครั้งที่ update-type ไม่ใช่ patch/minor (รวม synchronize เพราะ `on: pull_request` มี `synchronize` เป็นค่าดีฟอลต์) · ✅ `gh pr merge --help` (gh 2.103.3) มี `--disable-auto  Disable auto-merge for this pull request` · ใช้ `pull-requests: write` เดิม ไม่เพิ่มสิทธิ์ · `$PR_URL` มาจาก env มี quote ไม่มี `${{ }}` ใน `run:` (ไม่มี injection ใหม่) · step patch/minor และเงื่อนไขอื่นไม่เปลี่ยน |
+| race ระหว่าง push ใหม่กับการปิด | **ยอมรับได้** | 📖 push ใหม่ทำให้ required checks 9 ตัวต้องรันใหม่บน head ใหม่ (e2e หลายนาที) ส่วน step ปิด auto-merge ใช้ไม่กี่วินาที → auto-merge ไม่มีโอกาส merge head ที่เป็น major ก่อนถูกปิดในทางปฏิบัติ |
+| เอกสาร | **PASS** | 📖 คอมเมนต์หัวไฟล์ workflow และ `docs/OPERATIONS.md` (หัวข้อ major ไม่ merge เอง) อธิบายพฤติกรรมใหม่ตรงกับโค้ด |
+
+### ข้อสังเกตใหม่
+- 🟢 **I4** `|| true` กลืน error ทุกชนิดของ `--disable-auto` (ไม่ใช่แค่ "ยังไม่เคยเปิด") · ถ้าปิดไม่สำเร็จจริง (เช่น API ล่ม) job ยังเขียว · และถ้า step fetch-metadata ล้มในรอบ synchronize (API error) step major จะไม่รัน → auto-merge ที่เปิดไว้ยังค้าง · ทั้งสองกรณีต้องมีความล้มเหลวของ GitHub API ร่วมกับ PR ที่เปลี่ยนเป็น major พร้อมกัน → ความเสี่ยงต่ำ ไม่ต้องแก้รอบนี้ (ถ้าต้องการเข้มขึ้น: ใช้ `if: always()` ที่ step major เมื่อ metadata ล้ม หรือเช็ก `gh pr view --json autoMergeRequest` หลังปิด)
+- ❓ ยังทดลองกับ Dependabot PR จริงไม่ได้ (เหมือนรอบ 1)
+
+### ผลรวมใหม่
+| ระดับ | จำนวน |
+|---|---|
+| 🔴 | 0 |
+| 🟡 | 0 (M1 ปิดแล้ว) |
+| 🟢 | 5 (L1, I1–I4) |
+
+**Verdict รอบ 2: ผ่าน (PASS)** — ไม่มีข้อที่ต้องแก้ก่อน merge · ข้อ 🟢 ทั้งหมดเป็นข้อสังเกต
+
+คำสั่งรอบ 2:
+```
+git show ea84cd0                     → workflow +1 บรรทัด (disable-auto ก่อน comment) + คอมเมนต์หัวไฟล์ + OPERATIONS 1 บรรทัด · ผู้เขียน ops noreply
+cat .github/workflows/dependabot-auto-merge.yml → ทั้งไฟล์ตามที่อธิบายข้างบน
+gh pr merge --help | grep disable-auto → --disable-auto  Disable auto-merge for this pull request (gh 2.103.3)
+```
