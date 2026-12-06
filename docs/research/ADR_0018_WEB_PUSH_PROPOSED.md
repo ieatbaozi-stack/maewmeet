@@ -1,7 +1,8 @@
 # ADR 0018 — Web Push: ส่งแจ้งเตือนของกระดิ่งไปที่เครื่อง (ช่องทาง `web_push`)
 
 - **Status**: **Proposed** (2026-12-06 · architect) — รอ boss ตัดสินข้อ D1–D7 (§11) · **ยังไม่มีโค้ด ยังไม่มี migration ยังไม่มี env** · ลงมือรอบถัดไปหลัง boss ตัดสิน (มี migration + env ใหม่ → boss รัน migration บน preview/prod ก่อน merge ตาม ADR 0011 §9 ข้อ 2)
-- **เกี่ยวข้อง**: [research/WEB_PUSH.md](../research/WEB_PUSH.md) (ข้อมูลและแหล่งอ้างอิงทั้งหมด — อ้างด้วยรหัส [W1], [A1] ฯลฯ ของไฟล์นั้น) · [ADR 0007](0007-notifications.md) · [ADR 0011](0011-line-reminders.md) · [ADR 0002](0002-auth-pin.md) (session) · [ADR 0014](0014-csp-unsafe-inline-accepted.md) · [PERF_UX_CONTRACT §4](../contracts/PERF_UX_CONTRACT.md)
+- **ตำแหน่งไฟล์**: ร่างนี้เก็บไว้ที่ `docs/research/` ชั่วคราว (main ตัดสิน 2026-12-06 · เพราะ `tests/ops/docs-sync.test.ts` ไม่ยอมให้ `docs/adr/` มีสถานะ Proposed) · **เมื่อ boss ตัดสิน D1–D7 แล้ว ให้ย้ายเข้า `docs/adr/0018-web-push.md` และเปลี่ยนสถานะเป็น Accepted** (เลข 0018 จองไว้สำหรับเรื่องนี้)
+- **เกี่ยวข้อง**: [research/WEB_PUSH.md](WEB_PUSH.md) (ข้อมูลและแหล่งอ้างอิงทั้งหมด — อ้างด้วยรหัส [W1], [A1] ฯลฯ ของไฟล์นั้น) · [ADR 0007](../adr/0007-notifications.md) · [ADR 0011](../adr/0011-line-reminders.md) · [ADR 0002](../adr/0002-auth-pin.md) (session) · [ADR 0014](../adr/0014-csp-unsafe-inline-accepted.md) · [PERF_UX_CONTRACT §4](../contracts/PERF_UX_CONTRACT.md)
 - **เจ้าของการ implement (เสนอ)**: platform (migration, repos, service ส่ง, API, ต่อ `notify()`/cron) · frontend (การ์ดใน `/me`, ตัวลงทะเบียน, `public/sw.js` — main ระบุเจ้าของไฟล์นี้ใน contract) · ux (ถ้อยคำ TH/EN, คำแนะนำติดตั้งบน iPhone, ข้อความแจ้งเตือน) · ops (`next.config.ts` header ของ `/sw.js`, env บน Vercel, `.env.example`) · ตรวจโดย qa + security
 
 ## Context
@@ -180,6 +181,6 @@ ALTER TABLE user ADD COLUMN push_preview text NOT NULL DEFAULT 'full' CHECK (pus
 10. **ทดสอบมือ (qa + boss · บันทึกใน `docs/reports/`)**: iPhone iOS 16.4–18.3 (ถ้ามีเครื่อง) และ 18.4+ ที่ติดตั้งลงหน้าจอ · Android Chrome ทั้งติดตั้ง/ไม่ติดตั้ง · ล็อกจอแล้วสร้างนัดจากอีกบัญชี → เด้งบนหน้าจอล็อก · กดแล้วเปิดหน้านัดถูกต้อง · ออกจากระบบแล้วไม่ได้รับ · ลบไอคอนแอปแล้วเซิร์ฟเวอร์ลบ subscription ในรอบถัดไป (ยืนยันข้อสันนิษฐาน 410)
 
 ## แหล่งอ้างอิง
-ใช้ชุดเดียวกับ [research/WEB_PUSH.md § แหล่งอ้างอิง](../research/WEB_PUSH.md#แหล่งอ้างอิง-เข้าถึง-2026-12-06) (เข้าถึง 2026-12-06) — รหัสที่ใช้ในไฟล์นี้: W1, W2, A1, P1, P2, D2, D3, D4, C1, M1, M2, M3, R1, NX1, NX2, V2, L2 · SQLite ALTER TABLE: https://www.sqlite.org/lang_altertable.html
+ใช้ชุดเดียวกับ [research/WEB_PUSH.md § แหล่งอ้างอิง](WEB_PUSH.md#แหล่งอ้างอิง-เข้าถึง-2026-12-06) (เข้าถึง 2026-12-06) — รหัสที่ใช้ในไฟล์นี้: W1, W2, A1, P1, P2, D2, D3, D4, C1, M1, M2, M3, R1, NX1, NX2, V2, L2 · SQLite ALTER TABLE: https://www.sqlite.org/lang_altertable.html
 
 **ยังไม่ยืนยัน (ต้องตรวจในรอบลงมือ)**: รายการใน research §8 ทั้งหมด · โดยเฉพาะ allowlist โฮสต์ของ Chrome/Firefox/Edge, 410 หลังลบแอปบน iPhone, การใช้ Declarative Web Push ร่วมกับ `sw.js` บน iOS 18.4+ จริง และว่า CSP ของ `/sw.js` ไม่ขวาง `showNotification`/`openWindow`
