@@ -90,20 +90,20 @@ describe('free-seen (localStorage ครอบ try/catch)', () => {
 });
 
 describe('แมวโหลดค้างขั้นต่ำ (loaderHoldUntil · Perf/UX L3)', () => {
-  it('ค่าตั้งต้นตรง tokens: โผล่หลัง 200 ms แล้วค้าง 300 ms', () => {
+  it('ค่าตั้งต้นตรง tokens: โผล่หลัง 200 ms แล้วค้าง 200 ms', () => {
     expect(LOADER_DELAY_MS).toBe(200);
-    expect(LOADER_HOLD_MS).toBe(300);
+    expect(LOADER_HOLD_MS).toBe(200);
   });
   it('โหลดเสร็จก่อนแมวโผล่ (≤ 200 ms) = ไม่ต้องค้าง (ไม่เคยเห็น)', () => {
     expect(loaderHoldUntil(1000, 1100)).toBe(0);
     expect(loaderHoldUntil(1000, 1200)).toBe(0);
   });
-  it('เสร็จหลังแมวโผล่แต่ยังไม่ครบ 300 ms → ค้างจนถึง since+200+300', () => {
-    expect(loaderHoldUntil(1000, 1250)).toBe(1500);
-    expect(loaderHoldUntil(1000, 1201)).toBe(1500);
+  it('เสร็จหลังแมวโผล่แต่ยังไม่ครบ 200 ms → ค้างจนถึง since+200+200', () => {
+    expect(loaderHoldUntil(1000, 1250)).toBe(1400);
+    expect(loaderHoldUntil(1000, 1201)).toBe(1400);
   });
-  it('เห็นครบ 300 ms แล้ว = ไม่ค้างต่อ', () => {
-    expect(loaderHoldUntil(1000, 1500)).toBe(0);
+  it('เห็นครบ 200 ms แล้ว = ไม่ค้างต่อ', () => {
+    expect(loaderHoldUntil(1000, 1400)).toBe(0);
     expect(loaderHoldUntil(1000, 5000)).toBe(0);
   });
 });

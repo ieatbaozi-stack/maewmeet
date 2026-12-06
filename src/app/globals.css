@@ -412,13 +412,11 @@
   .btn-label[data-state="busy"]::after { padding-inline-start: 0; }
   .btn[aria-busy="true"] { cursor: progress; }
 
-  /* transition: สลับหน้า = CSS fade บน <main> ของหน้าใหม่ (F1 · TabBar/TopBar อยู่นอก main จึงไม่กระพริบ · reduced-motion: --dur = 0) · sheet/dialog เข้า-ออก = fade + slide เหมือนกันทุกตัว (F3) — transform/opacity เท่านั้น */
-  /* ตัวสำรอง (ไม่รองรับ View Transitions / WebKit ที่ template เลือก .mm-fade): wrapper จางเข้าทั้งหน้า + main ยกขึ้นเล็กน้อย (crossfade ใช้ท้ายไฟล์แทน ไม่ซ้อนกัน) */
-  @supports not (view-transition-name: none) { .main { animation: view-in var(--dur-slow) var(--ease-out); } }
-  .mm-fade { animation: mm-fade-in var(--dur-slow) var(--ease-out); }
-  .mm-fade .main { animation: view-in var(--dur-slow) var(--ease-out); }
-  @keyframes mm-fade-in { from { opacity: 0; } }
-  @keyframes view-in { from { opacity: 0; transform: translateY(var(--space-2)); } }
+  /* transition: สลับหน้า (F1) = CSS fade-in บน <main> ของหน้าใหม่ (opacity + ยก 6 px) — เนื้อหาอยู่ใน DOM ทันที ไม่บล็อกอะไร (ไม่ใช้ ViewTransition) · TabBar/TopBar อยู่นอก main จึงนิ่ง · reduced-motion: --dur-slow = 0
+     ระหว่างรอหน้าใหม่ (TabBar ตั้ง html[data-nav-pending] ผ่าน useLinkStatus) main เดิมจางเหลือ ~0.55 โดยไม่เพิ่มเวลารอ · sheet/dialog เข้า-ออก = fade + slide เหมือนกันทุกตัว (F3) — transform/opacity เท่านั้น */
+  .main { animation: mm-page-in var(--dur-slow) var(--ease-out); }
+  @keyframes mm-page-in { from { opacity: 0; transform: translateY(6px); } }
+  html[data-nav-pending] .main { opacity: 0.55; transition: opacity var(--dur-fast) ease-in; }
   .scrim { animation: fade-in var(--dur) var(--ease-out); }
   @keyframes fade-in { from { opacity: 0; } }
   .sheet { animation: sheet-in var(--dur) var(--ease-out); }
@@ -439,24 +437,4 @@
     .spinner { animation: none; border-color: var(--spinner-track); border-top-color: var(--spinner-arc); border-right-color: var(--spinner-arc); }
     .btn .spinner { border-color: color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; border-right-color: currentColor; }
   }
-}
-
-
-/* ---------- F1: crossfade สลับหน้า (React <ViewTransition> ใน src/app/(app)/template.tsx) · ค่าเวลาอยู่ที่นี่ที่เดียว ---------- */
-/* TabBar / TopBar: ชื่อของตัวเอง + ไม่มีแอนิเมชันของกลุ่ม → อยู่นิ่ง ไม่ถูก snapshot ไปกับ crossfade */
-.tabbar { view-transition-name: mm-tabbar; }
-.topbar { view-transition-name: mm-topbar; }
-::view-transition-group(mm-tabbar), ::view-transition-group(mm-topbar) { animation: none; z-index: 100; }
-::view-transition-old(mm-tabbar) { display: none; }
-::view-transition-new(mm-tabbar) { animation: none; }
-::view-transition-old(mm-topbar) { animation: mm-vt-fade 120ms ease-in both reverse; }
-::view-transition-new(mm-topbar) { animation: mm-vt-fade 200ms ease-out 60ms both; }
-/* เนื้อหา: เก่าจางออกเร็ว (120 ms) · ใหม่จางเข้า + ยกขึ้นเล็กน้อย (220 ms เริ่มที่ 80 ms) → ซ้อนกันเป็น crossfade ที่ตาเห็นชัดแต่ไม่ช้า */
-::view-transition-old(.mm-vt-out) { animation: mm-vt-fade 120ms ease-in both reverse; }
-::view-transition-new(.mm-vt-in) { animation: mm-vt-fade 220ms ease-out 80ms both, mm-vt-rise 220ms ease-out 80ms both; }
-@keyframes mm-vt-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes mm-vt-rise { from { transform: translateY(6px); } to { transform: translateY(0); } }
-::view-transition { pointer-events: none; } /* กดระหว่างแอนิเมชันได้ (ไม่ให้ overlay กินคลิก) */
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
 }

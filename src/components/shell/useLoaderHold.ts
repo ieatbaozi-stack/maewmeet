@@ -5,7 +5,7 @@ import { clock } from "@/lib/shared/clock";
 
 /** ค่าสำรองของ --loader-delay / --loader-hold (tokens.css) — ใช้เมื่ออ่าน CSS var ไม่ได้ (เช่น เทสต์/SSR) */
 export const LOADER_DELAY_MS = 200;
-export const LOADER_HOLD_MS = 300;
+export const LOADER_HOLD_MS = 200;
 
 function cssMs(name: string, fallback: number): number {
   if (typeof document === "undefined") return fallback;
@@ -18,7 +18,7 @@ function cssMs(name: string, fallback: number): number {
 /**
  * ล้วน: โหลดเริ่มที่ since จบที่ now — แมวโผล่ที่ since+delay · ถ้าจบหลังจุดนั้น (แมวเคยโผล่แล้ว) ให้ค้างจนถึง since+delay+hold
  * คืน epoch ms ที่ต้องค้างถึง หรือ 0 = ไม่ต้องค้าง (จบก่อน delay = ไม่เคยเห็นแมว จึงไม่มีอะไรให้แวบ)
- * เหตุผลของค่า (ตัดสินร่วมกับสเปก ux PERF_UX_LOADER §5): 200 ms = ต่ำกว่านี้คนรู้สึกว่า "ทันที" · 300 ms = พอให้ตาเห็นท่าเต็มหนึ่งจังหวะ ไม่ใช่แวบ ~0.1 s
+ * เหตุผลของค่า (ตัดสินร่วมกับสเปก ux PERF_UX_LOADER §5): 200 ms = ต่ำกว่านี้คนรู้สึกว่า "ทันที" · 200 ms = ไม่ช้ากว่าก่อนแก้ (ขั้นต่ำเมื่อโชว์ 400 ms จากเริ่ม = delay 200 + hold 200)
  */
 export function loaderHoldUntil(since: number, now: number, delay: number = LOADER_DELAY_MS, hold: number = LOADER_HOLD_MS): number {
   const shownAt = since + delay;

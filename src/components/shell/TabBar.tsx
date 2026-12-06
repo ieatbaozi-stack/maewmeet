@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { NavPending } from "./NavPending";
 import { Icon, type IconName } from "@/components/icons/Icon";
 
 const TABS: readonly { href: string; icon: IconName; label: "home" | "calendar" | "groups" | "me" }[] = [
@@ -39,6 +40,7 @@ export function TabBar() {
         >
           <Icon name={tab.icon} />
           <span>{t(tab.label)}</span>
+          <NavPending />
         </Link>
       ))}
     </nav>
