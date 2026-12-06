@@ -11,9 +11,11 @@
 - **CI `main` run `46740891408`** (push `66cfc4c`) = **failure** จากเทสต์ไม่นิ่ง `tests/e2e/r6e-loading.spec.ts:155` (379 ms < 385 ms) ไม่เกี่ยวกับ dependency · ติดตามที่ [#64](https://github.com/ieatbaozi-stack/maewmeet/issues/64) · boss ตัดสินไม่รันซ้ำ (ประหยัดนาที)
 - **PR #68** `docs/next-perf-backlog` MERGED `ee6153f` (2026-12-06) · branch ลบแล้ว (local+origin)
 - **repo เป็น Public แล้ว** (ตรวจ `gh repo view` 2026-12-06)
-- **นโยบาย Dependabot (boss ตัดสิน 2026-12-06):** **ปิด security updates ถาวร** (`gh api …/automated-security-fixes` → `enabled: false`) เพราะ PR อัตโนมัติรก repo · **alerts ยังเปิด** · ไม่ต้องเปิดคืน
-- **alert ค้าง 3 รายการ** (`gh api …/dependabot/alerts?state=open`): ws #9 (high) · minimatch #7 (high) · minimatch #8 (medium) — แก้ใน branch `fix/deps-ws-minimatch` (`58a80ea`: ws 8.23.1 · override minimatch 11.0.10)
-- **PR เปิดค้าง:** #69 Dependabot `ws` 8.22.0 → 8.23.1 (OPEN ณ 2026-12-06) → จะปิดทิ้ง เพราะซ้ำกับ branch นี้
+- **นโยบาย Dependabot (boss ตัดสิน 2026-12-06):** security updates อัตโนมัติ (เฉพาะ security · รวมกลุ่ม) + **auto-merge patch/minor** เมื่อ required checks ผ่านครบ · major main รวบทำตอนต้นรอบงาน · agent ไม่ merge PR ของตัวเอง · งานที่ boss สั่งยัง boss review + merge เอง (กฎข้อ 10 · `docs/OPERATIONS.md`)
+- **สถานะ ณ 2026-12-06 (ตรวจ `gh api`):** repo **Public** · `allow_auto_merge = true` · `delete_branch_on_merge = true` · `automated-security-fixes` ยัง `enabled: false` → **จะเปิดคืนหลัง boss merge PR ของ branch นี้** (contract §4 S2) · Vercel deploy จาก commit ของ bot ยังไม่ได้ยืนยัน (ต้องดูหลัง merge ครั้งแรก)
+- **alert ค้าง 3 รายการ** (`gh api …/dependabot/alerts?state=open`): ws #9 (high) · minimatch #7 (high) · minimatch #8 (medium) — แก้ใน branch `fix/deps-ws-minimatch` (`58a80ea`: ws 8.23.1 · override minimatch 11.0.10) รอ boss merge
+- **#64 เทสต์ไม่นิ่ง** (`r6e-loading.spec.ts:155`) — แก้ใน branch `fix/deps-ws-minimatch` (`c1c3635`) · issue #64 ยัง OPEN ณ 2026-12-06 จนกว่าจะ merge
+- **PR #69** Dependabot `ws` 8.22.0 → 8.23.1 — CLOSED 2026-12-06 (ซ้ำกับ branch นี้) · branch ถูกลบแล้ว
 - **รุ่นที่ยืนยันบน prod ล่าสุด: v1.2.0** — boss ยืนยัน `/api/health = 1.2.0` (2026-11-29) · **v1.2.1 ยังไม่ได้จดว่ายืนยันบน prod** · รุ่นก่อนหน้าที่ยืนยันแล้ว: v1.1.1 (2026-11-25)
 - **งานถัดไป (ยังไม่เริ่ม · ยังไม่มี contract):** ลื่นขึ้น/เร็วขึ้น → ใบหลัก [GitHub Issue #67](https://github.com/ieatbaozi-stack/maewmeet/issues/67) (รายการย่อย #61–#66) · หน้าชี้ทาง [NEXT_PERF_BACKLOG.md](NEXT_PERF_BACKLOG.md)
 - **เลขรุ่นในเอกสาร:** `package.json` = `1.2.1` · CHANGELOG `[1.2.1] - 2026-11-30` · บรรทัดนี้ตรงกับ `package.json` (เอกสารอื่นที่ยังเขียนเลขรุ่นเก่า ยังไม่ได้ไล่ตรวจในรอบนี้)
@@ -27,10 +29,10 @@
 - **ผลตรวจล่าสุดในเอกสาร:** รายละเอียดอยู่ใน PROGRESS_ARCHIVE.md · ผลบน CI ดูจาก CI
 
 ### 2. งานรอบถัดไป
-- รอบ Perf/UX อยู่ที่ **[GitHub Issue #67](https://github.com/ieatbaozi-stack/maewmeet/issues/67)** — repo เป็น Public แล้ว · ไม่ต้องเปิด Dependabot security updates คืน (นโยบายปิดถาวร) · ต้องมี contract ก่อนเขียนโค้ด
+- รอบ Perf/UX อยู่ที่ **[GitHub Issue #67](https://github.com/ieatbaozi-stack/maewmeet/issues/67)** — repo เป็น Public แล้ว · Dependabot ทำงานตามนโยบาย auto-merge (ดูสถานะปัจจุบัน) · ต้องมี contract ก่อนเขียนโค้ด
 
 ### 3. เฝ้าดู (watch)
-- **นโยบาย alert ใหม่ (Dependabot):** security updates ปิดถาวร · alert ใหม่ main รวบไปทำตอนต้นรอบงานที่วางแผน ไม่เปิดรอบแยก และไม่ขอให้ boss ตรวจ PR ของ bot · alert ค้าง 3 รายการอยู่ใน branch `fix/deps-ws-minimatch` (ดูสถานะปัจจุบัน)
+- **นโยบาย alert ใหม่ (Dependabot):** security updates อัตโนมัติ + auto-merge patch/minor · major main รวบไปทำตอนต้นรอบงานที่วางแผน ไม่เปิดรอบแยก และไม่ขอให้ boss ตรวจ PR ของ bot · alert ค้าง 3 รายการอยู่ใน branch `fix/deps-ws-minimatch` (ดูสถานะปัจจุบัน)
 - **picomatch GHSA-fc5q-39xc-vjpf** — ยังไม่มีรุ่นแก้ (ตรวจซ้ำ 2026-11-20) คงยอมรับความเสี่ยงตาม OPERATIONS (dev/test/lint เท่านั้น) · ตรวจใหม่เมื่อมี Dependabot alert หรือรุ่นแก้
 
 ### 4. ตัดสินแล้ว — ไม่ทำ (ไม่ใช่งานค้าง)

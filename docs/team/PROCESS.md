@@ -4,7 +4,7 @@
 ทีม: [TEAM.md](TEAM.md) · เลขา: [SECRETARY.md](SECRETARY.md)
 
 > **ใช้ทุกรอบ (ตั้งแต่ 2026-11-18):** [DOCS_SYNC_CONTRACT](../contracts/DOCS_SYNC_CONTRACT.md) — เอกสารต้องตรงกับของจริงใน PR เดียวกัน · ชื่อ "Lead" ในเอกสารนี้หมายถึง main (ผู้ประสานงาน) ตาม CLAUDE.md
-> **กติกาส่งงาน:** 1 contract ≥ 1 branch/PR · agent ทำบน branch ที่ main กำหนด, push เฉพาะ branch นั้น, เปิด PR แล้วหยุด · ห้าม push `main`, ห้าม merge, ห้าม tag/release · boss เป็นคน merge และออกรุ่นเอง (`npx tsx scripts/release.ts <เลข>` แล้ว push tag)
+> **กติกาส่งงาน:** 1 contract ≥ 1 branch/PR · agent ทำบน branch ที่ main กำหนด, push เฉพาะ branch นั้น, เปิด PR แล้วหยุด · ห้าม push `main`, ห้าม merge, ห้าม tag/release · boss เป็นคน merge และออกรุ่นเอง (`npx tsx scripts/release.ts <เลข>` แล้ว push tag) · **ข้อยกเว้น:** PR ของ Dependabot (security update · patch/minor) merge อัตโนมัติเมื่อ required checks ผ่านครบ (ดู CLAUDE.md ข้อ 10) — agent ไม่ merge PR ของตัวเอง
 
 ## เฟสของโปรเจกต์ (แผนเดิม — ประวัติ)
 
@@ -128,7 +128,7 @@
 - [ ] เอกสารที่เกี่ยวข้องอัปเดตใน PR เดียวกัน (DOCS_SYNC) · secretary อัปเดต PROGRESS และ HANDOFF แล้ว
 - [ ] migration (ถ้ามี): boss รันบน preview ก่อนเปิด PR และบน prod ก่อน merge
 - [ ] คำอธิบาย PR มี: เปลี่ยนอะไร · ผลเทสต์จริง (คำสั่ง + ผล) · ผลตรวจอิสระ · agent ตัวไหนทำอะไร · สิ่งที่ boss ต้องทำเอง
-- [ ] เปิด PR แล้ว **หยุด** รอ boss (ห้าม merge · ห้ามออกรุ่น)
+- [ ] เปิด PR แล้ว **หยุด** รอ boss (ห้าม merge · ห้ามออกรุ่น) · ยกเว้น PR ของ Dependabot ที่ merge อัตโนมัติตามกฎข้อ 10
 
 ## บทเรียน (จากทีมต้นแบบ + maewmeet)
 - **Windows:** checkout เป็น CRLF ทำให้เทสต์ตรวจ permission ล้ม และ `.bin` ENOENT ทำให้เทสต์ CLI ล้ม — อ้างหมายเหตุเครื่อง boss ใน agent แทนสืบซ้ำ · ยึดผล CI เป็นหลัก

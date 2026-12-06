@@ -13,6 +13,6 @@
 | [#66](https://github.com/ieatbaozi-stack/maewmeet/issues/66) | รอ boss ตัดสิน: D-1 / D-2 / D-3 | ค่าเริ่มต้นคือ **ไม่ทำ** |
 
 ## กติกาสำคัญ (ย่อ)
-- **repo เป็น Public แล้ว** (2026-12-06) · **Dependabot security updates ปิดถาวร** ตามที่ boss ตัดสิน (ไม่ต้องเปิดคืน · alert ยังเปิด) · alert ที่ค้างให้แก้ตอนต้นรอบ (Issue #67)
+- **repo เป็น Public แล้ว** (2026-12-06) · **Dependabot:** security updates อัตโนมัติ + auto-merge patch/minor ตามที่ boss ตัดสิน 2026-12-06 (alert ยังเปิด · `automated-security-fixes` เปิดคืนหลัง boss merge PR ของ branch `fix/deps-ws-minimatch`) · alert ที่ค้างให้แก้ตอนต้นรอบ (Issue #67)
 - **ต้องมี contract** ใน `docs/contracts/` ก่อนเขียนโค้ด (กฎเหล็กข้อ 1)
 - **วัด baseline ก่อน-หลัง** ทุกครั้งที่อ้างว่าเร็วขึ้น · ห้ามแต่งตัวเลข
