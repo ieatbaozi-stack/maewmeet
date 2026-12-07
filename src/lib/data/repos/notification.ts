@@ -175,3 +175,9 @@ export async function usersUnderUnreadCap(db: DbOrTx, userIds: readonly string[]
   const full = new Set(rows.filter((r) => Number(r.n) >= max).map((r) => r.userId));
   return new Set(userIds.filter((u) => !full.has(u)));
 }
+
+/** Web Push (ADR 0018 §5): แถวนี้ยังเป็นรายการที่เจ้าของ "ควรเห็น" ในกระดิ่งไหม (กติกาเดียวกับ visibleToOwner) — ไม่เห็น = ไม่ push */
+export async function isNotificationVisibleToOwner(db: DbOrTx, id: string): Promise<boolean> {
+  const rows = await db.select({ id: notification.id }).from(notification).where(and(eq(notification.id, id), visibleToOwner)).limit(1);
+  return rows.length === 1;
+}

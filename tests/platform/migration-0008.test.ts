@@ -91,7 +91,9 @@ describe('migration 0008 (web push)', () => {
       expect(await count(table), table).toBe(counts[table]);
       const rows = (await exec(`select * from ${table} order by ${order}`)).rows.map((r) => ({ ...r }));
       const stripped = rows.map((r) => {
-        const { push_preview: _p, push_subscription_id: _s, ...rest } = r as Record<string, unknown>;
+        const rest = { ...r } as Record<string, unknown>;
+        delete rest.push_preview;
+        delete rest.push_subscription_id;
         return rest;
       });
       expect(stripped, table).toEqual(snapshots[table]);

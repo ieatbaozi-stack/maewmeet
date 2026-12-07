@@ -112,7 +112,7 @@ describe('migration 0006 บนฐานที่มีข้อมูลรู�
     const after = (await exec("select name from pragma_table_info('groups') order by cid")).rows.map((r) => String(r.name));
     expect(after).toEqual([...groupColsBefore, 'icon']);
     // ตาราง/index ของ migration หลังจากนี้ (0007 R18) ไม่นับ — เทสต์นี้ apply ทั้งโฟลเดอร์
-    const later = (n: string) => /^appointment_(guest|share_link)(\.|$)/.test(n);
+    const later = (n: string) => /^(appointment_(guest|share_link)|push_subscription|notification_outbox\.outbox_push_sub_idx)(\.|$)/.test(n); // 0007 · 0008
     expect((await tableNames()).filter((n) => !later(n))).toEqual(tablesBefore.filter((n) => n !== 'place_search_cache'));
     // index ของตารางอื่นยังอยู่ครบ (DROP TABLE เอา index ของตัวเองไปด้วยเท่านั้น)
     expect((await indexNames()).filter((n) => !later(n))).toEqual(indexesBefore.filter((n) => !n.startsWith('place_search_cache.')));
@@ -125,6 +125,8 @@ describe('migration 0006 บนฐานที่มีข้อมูลรู�
       const rows = (await exec(`select * from ${table} order by ${key}`)).rows.map((r) => {
         const rest = { ...r } as Record<string, unknown>;
         if (table === 'groups') delete rest.icon;
+        delete rest.push_preview; // Web Push: มาจาก 0008
+        delete rest.push_subscription_id; // Web Push: มาจาก 0008
         return rest;
       });
       expect(rows, table).toEqual(snapshots[table]);
