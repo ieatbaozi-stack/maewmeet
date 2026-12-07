@@ -125,12 +125,12 @@ Server Component (src/app/(app)/**/page.tsx):
 - PolicyError → HTTP: `AUTH_REQUIRED`/`ACCOUNT_SUSPENDED` 401 · `PIN_CHANGE_REQUIRED`/`FORBIDDEN` 403 · `NOT_FOUND` 404 · `ADMIN_TRANSFER_REQUIRED`/`CONFLICT` 409 · `RATE_LIMITED`/`LOGIN_LOCKED` 429 (+ `Retry-After`)
 - Route manifest (`src/app/api/_lib/manifest.ts`): ทุก route ลงทะเบียน `{method, path, action}` — ใช้ทั้งเอกสาร (ข้อ 5) และเทสต์เมทริกซ์อัตโนมัติ (ADR 0003 §4)
 
-## 3. Schema Drizzle (ตรงกับ R18 — migration ล่าสุดคือ `0007_r18_appointment_share` · R16 และ R17 ไม่มี migration)
+## 3. Schema Drizzle (ตรงกับ R18 + รอบ WEB_PUSH — migration ล่าสุดคือ `0008_r19_web_push` · R16 และ R17 ไม่มี migration)
 
-### ตารางทั้งหมดในฐานจริง (หลัง migration `0000`–`0007`)
+### ตารางทั้งหมดในฐานจริง (หลัง migration `0000`–`0008`)
 | ตาราง | สร้าง/แก้ใน migration | ที่มา | หมายเหตุ |
 |---|---|---|---|
-| `user` | `0000_init` | ADR 0002 | `line_user_id` ใช้จริงตั้งแต่ R10 (ไม่มี migration เพิ่ม — คอลัมน์มีตั้งแต่ 0000) |
+| `user` | `0000_init` · + `push_preview` ใน `0008_r19_web_push` | ADR 0002 · ADR 0018 §4 (D2) | `line_user_id` ใช้จริงตั้งแต่ R10 (ไม่มี migration เพิ่ม — คอลัมน์มีตั้งแต่ 0000) |
 | `session` | `0000_init` | ADR 0002 §4 | |
 | `login_throttle` | `0000_init` | ADR 0002 §3 | |
 | `rate_limit_bucket` | `0000_init` | ADR 0002 §3 | ทุก bucket rate limit (prefix ใน `src/lib/shared/limits.ts`) |
@@ -150,11 +150,12 @@ Server Component (src/app/(app)/**/page.tsx):
 | `appointment_guest` | `0007_r18_appointment_share` | ADR 0016 §2.2 | R18 §S แขกของนัด (ไม่ใช่สมาชิกกลุ่ม) · RSVP ของแขกอยู่ในแถวนี้ |
 | `line_link_code` | `0004_r10_line_reminders` | ADR 0011, R10 §2 | |
 | `notification` | `0000_init` | ADR 0007 | |
-| `notification_outbox` | `0000_init` | ADR 0007 §2 | ใช้จริงตั้งแต่ R10 (channel `line`) · เพดาน LINE นับจากตารางนี้ (ข้อ 8) |
+| `notification_outbox` | `0000_init` · + `push_subscription_id` ใน `0008_r19_web_push` | ADR 0007 §2 · ADR 0018 §4 | ใช้จริงตั้งแต่ R10 (channel `line`) · เพดาน LINE นับจากตารางนี้ (ข้อ 8) · channel `web_push` แถวละ (แถวกระดิ่ง × เครื่อง) |
+| `push_subscription` | `0008_r19_web_push` | ADR 0018 §4 | เครื่องที่เปิด Web Push · ผูก `session` (cascade) · endpoint/คีย์ห้าม log |
 | `audit_log` | `0000_init` | U12 | |
 | ~~`place_search_cache`~~ | สร้าง `0000_init` · **DROP ใน `0006_r15_group_icon_drop_place_cache`** | ADR 0013 | ไม่มีในฐานแล้ว |
 
-รวม 22 ตารางที่ยังอยู่ · migration ทั้งหมดเป็นแบบเพิ่มอย่างเดียว ยกเว้น `0006` ที่ลบ `place_search_cache` (ย้อนไม่ได้)
+รวม 23 ตารางที่ยังอยู่ · migration ทั้งหมดเป็นแบบเพิ่มอย่างเดียว ยกเว้น `0006` ที่ลบ `place_search_cache` (ย้อนไม่ได้)
 
 หลักการ: id = `text` UUIDv4 สร้างในแอป · เวลา = `integer` epoch ms UTC (ตั้งค่าจาก `clock.now()` ไม่ใช้ default ของ DB) · วันที่ = `text` `YYYY-MM-DD` · boolean = `integer({mode:'boolean'})` · enum บังคับทั้ง TS (`enum`) และ DB (`check`) · ตาราง `groups` เป็นพหูพจน์เพราะ `GROUP` เป็นคำสงวน SQL
 
@@ -183,12 +184,14 @@ export const user = sqliteTable('user', {
   createdAt: ms('created_at').notNull(),
   updatedAt: ms('updated_at').notNull(),
   deletedAt: ms('deleted_at'),
+  pushPreview: text('push_preview', { enum: ['full', 'hidden'] }).notNull().default('full'),   // migration 0008 · ADR 0018 D2
 }, (t) => [
   uniqueIndex('user_username_norm_uq').on(t.usernameNormalized),
   uniqueIndex('user_line_user_id_uq').on(t.lineUserId),             // NULL ซ้ำได้ใน SQLite
   check('user_status_ck', sql`${t.status} in ('active','suspended','deleted')`),
   check('user_locale_ck', sql`${t.locale} in ('th','en')`),
   check('user_theme_ck', sql`${t.theme} in ('system','light','dark')`),
+  check('user_push_preview_ck', sql`${t.pushPreview} in ('full','hidden')`),
 ]);
 
 export const session = sqliteTable('session', {
@@ -402,7 +405,7 @@ export const notificationOutbox = sqliteTable('notification_outbox', {   // ส�
   id: text('id').primaryKey(),
   notificationId: text('notification_id').references(() => notification.id, { onDelete: 'set null' }),
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
-  channel: text('channel', { enum: ['line'] }).notNull(),
+  channel: text('channel', { enum: ['line', 'web_push'] }).notNull(), // ไม่มี CHECK ใน DDL (0000) · 'web_push' ตั้งแต่ 0008
   payload: text('payload', { mode: 'json' }).notNull(),               // {kind, params}
   status: text('status', { enum: ['pending', 'sent', 'failed', 'dead'] }).notNull().default('pending'),
   attempts: integer('attempts').notNull().default(0),
@@ -410,7 +413,11 @@ export const notificationOutbox = sqliteTable('notification_outbox', {   // ส�
   lastError: text('last_error'),                                      // ห้ามมีความลับ
   createdAt: ms('created_at').notNull(),
   sentAt: ms('sent_at'),
-}, (t) => [index('outbox_due_idx').on(t.status, t.nextAttemptAt)]);
+  pushSubscriptionId: text('push_subscription_id').references(() => pushSubscription.id, { onDelete: 'cascade' }),   // 0008 · ADR 0018 · NULL = LINE
+}, (t) => [
+  index('outbox_due_idx').on(t.status, t.nextAttemptAt),
+  index('outbox_push_sub_idx').on(t.pushSubscriptionId),
+]);
 
 // ───────── audit / cache ─────────
 export const auditLog = sqliteTable('audit_log', {
@@ -473,6 +480,13 @@ export const placeSearchCache = sqliteTable('place_search_cache', {   // proxy N
 - busy ของแขกไม่เข้าการหาวันว่างของกลุ่มเจ้าของนัด · นัดที่แขกตอบ `going` นับเป็นไม่ว่างใน**กลุ่มของแขกเอง** แบบ `other_group_appointment` (ไม่มี id/ชื่อ — ADR 0016 §5.3)
 - ผลกับรุ่นเดิม: v0.15.0 ไม่อ่านตารางใหม่ → ย้อนแอปอย่างเดียวได้ (ADR 0016 §9 · OPERATIONS) · เทสต์: `tests/platform/migration-0007.test.ts` (มีแต่ CREATE · ON DELETE ตรง ADR · constraint · apply ซ้ำไม่พัง)
 
+### Web Push + migration 0008 (รอบ WEB_PUSH, [ADR 0018](../adr/0018-web-push.md) §4, `src/db/schema.ts` บรรทัด `pushSubscription`)
+แหล่งความจริงของคอลัมน์คือ `src/db/schema.ts` + `drizzle/0008_r19_web_push.sql` — ข้างล่างเป็นสรุป · เพิ่มอย่างเดียว ไม่ rebuild ตาราง
+- **`push_subscription`**: `id` PK · `user_id` → user (**cascade**) · `session_id` → session (**cascade** — ออกจากระบบ/ออกทุกเครื่อง/เปลี่ยน PIN/ระงับ/ลบบัญชี/session หมดอายุ = แถวหายเอง) · `endpoint` · `p256dh` · `auth` (ทั้งสามห้าม log · กฎ 7) · `vapid_key_fp` (fingerprint ของ public key ตอน subscribe) · `created_at` · `last_seen_at` · `last_success_at` · `failure_count` (default 0) · unique `push_subscription_endpoint_uq(endpoint)` · index `push_subscription_user_idx(user_id)`, `push_subscription_session_idx(session_id)`
+- **`notification_outbox.push_subscription_id`** (nullable) → push_subscription (**cascade** — ลบเครื่อง = แถวค้างของเครื่องนั้นหาย) · index `outbox_push_sub_idx` · NULL = ช่องทางอื่น (LINE) · `channel` เพิ่มค่า `'web_push'` ใน enum ของ Drizzle อย่างเดียว (DDL `0000` ไม่มี CHECK ที่คอลัมน์นี้)
+- **`user.push_preview`** `text NOT NULL DEFAULT 'full'` + check `user_push_preview_ck` (`'full'|'hidden'`) — ค่าต่อบัญชีของสวิตช์ "ซ่อนรายละเอียดบนหน้าจอล็อก" (D2 · ค่าปริยาย `full`)
+- ผลกับรุ่นเดิม: v1.3.0 ไม่อ่านตาราง/คอลัมน์ใหม่ และคอลัมน์ใหม่ nullable/มี default → รันคู่ระหว่าง deploy ได้ · boss รัน migration บน preview/prod ก่อน merge (WEB_PUSH_CONTRACT §3)
+
 ### ความต่างจาก "โมเดลข้อมูลร่าง" ใน PRD §5 (เหตุผลสั้น)
 | PRD ร่าง | ฉบับนี้ | เหตุผล |
 |---|---|---|
@@ -491,7 +505,8 @@ export const placeSearchCache = sqliteTable('place_search_cache', {   // proxy N
 | — | `appointment_share_link`, `appointment_guest` (R18) | แชร์นัดให้คนนอกกลุ่มโดยไม่ให้เข้ากลุ่ม (ADR 0016) |
 | `appointment_rsvp` | + `updated_at` | — |
 | `audit_log(target)` | แยก `target_type`, `target_id`, `group_id`, `meta` | ค้น/กรองในหน้า admin (U12) |
-| `notification_outbox` | + `notification_id`, `next_attempt_at`, `last_error`, `sent_at` | retry (ADR 0007) |
+| `notification_outbox` | + `notification_id`, `next_attempt_at`, `last_error`, `sent_at` · + `push_subscription_id` (WEB_PUSH) | retry (ADR 0007) · ผลรายเครื่องของ Web Push (ADR 0018) |
+| — | `push_subscription` (WEB_PUSH) · `user.push_preview` | ส่งแจ้งเตือนของกระดิ่งไปที่เครื่อง (ADR 0018) |
 | — | `rate_limit_bucket`, ~~`place_search_cache`~~ (ลบใน 0006) | rate limit ไม่มี Redis (ADR 0002) · Nominatim policy (ADR 0001) — เลิกใช้ R13, ลบ R15 (ADR 0013) |
 | — | `pepper_fingerprint`, `system_heartbeat` | ตรวจ pepper ผิดค่า (ADR 0002 §7.2) · keep-alive Turso (ADR 0001 §3.1) |
 
