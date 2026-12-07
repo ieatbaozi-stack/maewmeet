@@ -1,6 +1,6 @@
 // GET /api/health — สาธารณะ · R0_CONTRACT §3 / R0-8 · ADR 0001 §3.1 · เจ้าของ: OPS (#10)
 //
-// 200 {ok, version, node, argon2, db, pepper: {ok, currentVersion, usersByVersion}, heartbeatAgeHours: {vercelCron, githubActions}}
+// 200 {ok, version, node, argon2, db, pepper: {ok, currentVersion, usersByVersion}, heartbeatAgeHours: {vercelCron, githubActions}, push}
 // 503 รูปเดียวกันแต่ ok:false — เมื่อ env "ต้องมี" หาย/ผิดรูป, ต่อ DB ไม่ได้ หรือ pepper ไม่ ok (ADR 0002 §7.1)
 // pepper: จาก readPepperHealth ของ Auth — มีแค่ ok / เลขเวอร์ชันปัจจุบัน / จำนวนผู้ใช้ต่อเวอร์ชัน (ไม่มีค่า pepper ไม่มี fingerprint)
 //
@@ -12,6 +12,7 @@ import { getDb } from '@/db/client';
 import { readPepperHealth, type PepperHealth } from '@/lib/auth/pepper';
 import { readHealthData, type HeartbeatAgeHours } from '@/lib/data/health';
 import { getEnv, isEnvError } from '@/lib/shared/env';
+import { webPushAvailable } from '@/lib/integrations/push/config';
 import { route, reply } from '../_lib/route';
 import { argon2Available } from './argon2';
 
@@ -23,6 +24,8 @@ type HealthBody = {
   db: boolean;
   pepper: PepperHealth;
   heartbeatAgeHours: HeartbeatAgeHours;
+  /** Web Push เปิดอยู่ไหม (env VAPID ครบ 3 ตัว) — บูลีนเท่านั้น ไม่เผยค่า/ชื่อ (ADR 0018 §8) · ไม่มีผลต่อ ok/503 (ปิด = ปกติ) */
+  push: boolean;
 };
 
 /** ชื่อตัวแปร env ที่มีปัญหา → log ฝั่งเซิร์ฟเวอร์ (EnvError.message มีแต่ชื่อ ไม่มีค่า) — ไม่ส่งออกใน response */
@@ -31,6 +34,16 @@ function logEnvProblem(): void {
     getEnv();
   } catch (e) {
     console.error(`[health] ${isEnvError(e) ? e.message : 'env check failed'}`);
+  }
+}
+
+/** ไม่โยน: env ใช้ไม่ได้ → false */
+function readPushFlag(envOk: boolean): boolean {
+  if (!envOk) return false;
+  try {
+    return webPushAvailable();
+  } catch {
+    return false;
   }
 }
 
@@ -64,6 +77,7 @@ export const GET = route({
       db: data.db,
       pepper,
       heartbeatAgeHours: data.heartbeatAgeHours,
+      push: readPushFlag(data.env),
     };
     return reply(body, { status: ok ? 200 : 503, raw: true });
   },

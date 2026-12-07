@@ -1,5 +1,5 @@
 // R0-8 (health) · R0_CONTRACT §3 — เรียก handler ตรง (ไม่ต้องรัน server) · DB = libSQL file: ชั่วคราวที่รัน migration จริง
-import { randomBytes } from 'node:crypto';
+import { createECDH, randomBytes } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import pkg from '../../package.json';
 import { GET } from '@/app/api/health/route';
@@ -24,6 +24,7 @@ type Body = {
   db: boolean;
   pepper: { ok: boolean; currentVersion: number | null; usersByVersion: Record<string, number> };
   heartbeatAgeHours: { vercelCron: number | null; githubActions: number | null };
+  push: boolean;
 };
 
 let t: InstalledTestDb;
@@ -78,7 +79,7 @@ describe('GET /api/health — 200', () => {
     expect(res.headers.get('cache-control')).toBe(CACHE_CONTROL);
     expect(res.headers.get('content-type')).toMatch(/^application\/json/);
     const { text, body } = await read(res);
-    expect(Object.keys(body).sort()).toEqual(['argon2', 'db', 'heartbeatAgeHours', 'node', 'ok', 'pepper', 'version']);
+    expect(Object.keys(body).sort()).toEqual(['argon2', 'db', 'heartbeatAgeHours', 'node', 'ok', 'pepper', 'push', 'version']);
     expect(body).toEqual({
       ok: true,
       version: pkg.version,
@@ -87,6 +88,7 @@ describe('GET /api/health — 200', () => {
       db: true,
       pepper: { ok: true, currentVersion: 1, usersByVersion: {} },
       heartbeatAgeHours: { vercelCron: null, githubActions: null },
+      push: false,
     });
     expect(process.version).toMatch(/^v24\./); // R0-1: เทสต์ต้องรันบน Node 24
     expectNoSecrets(text);
@@ -108,6 +110,48 @@ describe('GET /api/health — 200', () => {
     const b = await read(await get());
     expect(b.body).toEqual(a.body);
     expect(b.body.heartbeatAgeHours).toEqual({ vercelCron: null, githubActions: null });
+  });
+});
+
+describe('GET /api/health — push flag (ADR 0018 §8)', () => {
+  const KEYS = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'];
+  afterEach(() => {
+    for (const k of KEYS) delete process.env[k];
+    resetEnvCache();
+  });
+
+  it('มี VAPID ครบ 3 ตัว → push:true · ไม่เผยค่า/ชื่อตัวแปร และ health ยัง 200', async () => {
+    const ecdh = createECDH('prime256v1');
+    ecdh.generateKeys();
+    const pub = ecdh.getPublicKey().toString('base64url');
+    const priv = ecdh.getPrivateKey().toString('base64url');
+    process.env.VAPID_PUBLIC_KEY = pub;
+    process.env.VAPID_PRIVATE_KEY = priv;
+    process.env.VAPID_SUBJECT = 'https://maewmeet.example';
+    resetEnvCache();
+    const res = await get();
+    expect(res.status).toBe(200);
+    const { text, body } = await read(res);
+    expect(body.push).toBe(true);
+    expect(text).not.toContain(pub);
+    expect(text).not.toContain(priv);
+    expect(text).not.toContain('maewmeet.example');
+    expect(text).not.toContain('VAPID');
+  });
+
+  it('ไม่มี VAPID เลย → push:false และ health ยัง 200 (ช่องทางปิดไม่ใช่ความผิดปกติ)', async () => {
+    const res = await get();
+    expect(res.status).toBe(200);
+    expect((await read(res)).body.push).toBe(false);
+  });
+
+  it('env หลักหาย (503) → push:false ไม่โยน', async () => {
+    delete process.env.APP_SECRET;
+    resetEnvCache();
+    resetDbClient();
+    const res = await get();
+    expect(res.status).toBe(503);
+    expect((await read(res)).body.push).toBe(false);
   });
 });
 

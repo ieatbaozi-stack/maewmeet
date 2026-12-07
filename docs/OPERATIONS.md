@@ -274,11 +274,12 @@ workflow `keepalive` ยิงแอปทุก 12 ชม. (นาที 17 ข
 ## F. ตรวจหลัง deploy (ทำทุกครั้งที่ deploy production)
 ☐ **F1** เปิดในเบราว์เซอร์ `https://<โดเมนจาก D6>/api/health` ควรเห็น (เลขเวอร์ชัน/ชั่วโมงต่างได้):
 ```json
-{"ok":true,"version":"0.2.0","node":"v24.x.x","argon2":true,"db":true,"pepper":{"ok":true,"currentVersion":1,"usersByVersion":{}},"heartbeatAgeHours":{"vercelCron":null,"githubActions":null}}
+{"ok":true,"version":"0.2.0","node":"v24.x.x","argon2":true,"db":true,"pepper":{"ok":true,"currentVersion":1,"usersByVersion":{}},"heartbeatAgeHours":{"vercelCron":null,"githubActions":null},"push":false}
 ```
   - `ok:true` + `db:true` = แอปต่อฐานได้ และ env ครบ
   - `pepper.ok:true` = pepper ใน Vercel ครบ ถูกรูป และตรงกับ fingerprint ที่แอปจำไว้ในฐาน · `currentVersion` = เวอร์ชันที่ใช้ hash PIN ใหม่ · `usersByVersion` = จำนวนผู้ใช้ที่ PIN ถูก hash ด้วยแต่ละเวอร์ชัน (ว่าง `{}` ได้ตอนยังไม่มีใครสมัคร) — หน้านี้**ไม่แสดงค่า pepper หรือ fingerprint**
   - `pepper.ok:false` = health ตอบ **503** (`ok:false` ทั้งก้อน) และ login/สมัครถูกปิดชั่วคราว → G7
+  - `push` = Web Push เปิดอยู่ไหม (`true` = env VAPID ครบ 3 ตัว · `false` = ช่องทางปิด ซึ่งปกติ ไม่ทำให้ health 503) — ไม่แสดงค่าใด ๆ (ส่วน L)
   - `argon2:true` = runtime เป็น Node 24 ที่ hash PIN ได้ (ถ้า `false` → D5)
   - `vercelCron: null` ปกติสำหรับ deploy แรก (cron ยังไม่เคยรัน) — ทำ F2
   - หน้าแสดง HTTP 503 / `ok:false` หรือขึ้นแค่ `Internal Server Error` (500) → ส่วน G1
@@ -609,6 +610,35 @@ Schedule ชื่อ `reminders` อยู่ใน `vercel.json` ทุก 15 
 | security-r16 Info 3 | หน้า Server Component อ่านข้อมูลโดยไม่นับ `api:read` | ตั้งใจและบันทึกใน ARCHITECTURE ข้อ 11 · หน้าเหล่านี้ต้องมี session และตรวจสิทธิ์ที่เซิร์ฟเวอร์เหมือนกัน · contract H3 กำหนดที่ `route.ts` เท่านั้น |
 | security-r16 Info 4 | ถอด `is_admin` ของ SA ด้วย SQL ขณะคำเชิญค้าง ชื่อใน `/api/me/invites` กลับเป็นชื่อจริง | เกิดได้เฉพาะงาน ops ด้วยมือ ภายใน 7 วัน ผลกระทบต่ำ · ถ้าจะถอด `is_admin` ให้รอคำเชิญของคนนั้นหมดอายุ หรือเพิกถอนก่อน |
 
+## L. Web Push — แจ้งเตือนบนมือถือ (ADR 0018)
+อ้างอิง `docs/contracts/WEB_PUSH_CONTRACT.md` · ถ้าไม่ตั้ง env VAPID ทั้ง 3 ตัว = ช่องทาง Web Push ปิดเงียบ (กระดิ่ง/LINE ทำงานปกติ · `/api/health` แสดง `push:false`) · ตั้งไม่ครบ 3 ตัว หรือรูปผิด = **แอปบูตล้ม** (ทุก URL 500 → G1)
+
+### L1 ตั้งค่า (boss ทำ main บอกทีละขั้น)
+**ลำดับ:** L1.1 ทำ **ก่อน merge** · L1.2–L1.5 ทำ **หลัง merge**
+☐ **L1.1 (ก่อน merge)** รัน migration `0008` (ตาราง `push_subscription` + คอลัมน์ `outbox.push_subscription_id` + `user.push_preview`) กับฐาน **preview (`maewmeet-preview`) ก่อน แล้วค่อย prod (`maewmeet-prod`)** ด้วยคำสั่งแบบ B6 (เปลี่ยน URL/token เป็นของแต่ละฐาน) · ตรวจว่าจบไม่มี error · migration เพิ่มอย่างเดียว โค้ดรุ่นเก่ายังใช้ฐานนี้ได้ · แล้วจึงบอก main ว่าพร้อม merge
+☐ **L1.2 (หลัง merge)** สร้างคู่คีย์บนเครื่อง boss **แยก 2 คู่ — Preview 1 คู่ และ Production อีก 1 คู่** (รันคำสั่งสองครั้ง):
+```powershell
+npx web-push generate-vapid-keys
+```
+  ได้ Public Key กับ Private Key (base64url) · เก็บทั้งคู่ใน Bitwarden ทันที · **ห้ามส่งในแชท/ภาพหน้าจอ/PR** (Public Key ไม่ลับแต่ต้องคู่กับ Private Key)
+☐ **L1.3 (หลัง merge)** Vercel → Settings → Environment Variables เพิ่ม 3 ตัว **ทั้งสอง environment แยกค่ากัน** (Production ใช้คู่ Production · Preview ใช้คู่ Preview):
+  - `VAPID_PUBLIC_KEY` = Public Key (Type Config ได้)
+  - `VAPID_PRIVATE_KEY` = Private Key (**Type Secret**)
+  - `VAPID_SUBJECT` = `https://maewmeet.vercel.app` (ไม่ใช้อีเมลส่วนตัว · ต้องเป็น `https:` ที่ไม่ใช่ localhost หรือ `mailto:`)
+  แล้ว **Redeploy** production (ถ้าตั้ง Preview ด้วย ให้ redeploy preview)
+☐ **L1.4 (ตรวจหลัง deploy)** เปิด `https://maewmeet.vercel.app/api/health` ต้องได้ `ok:true` และ `"push":true` (ถ้าได้ 500 ทุกหน้า = env ไม่ครบ/รูปผิด → ดู log ของ Vercel หาชื่อตัวแปรที่แจ้ง · G1) · F4: ตรวจ header ของ service worker:
+```powershell
+(Invoke-WebRequest -Uri "https://maewmeet.vercel.app/sw.js" -Method Head -UseBasicParsing).Headers['Cache-Control']
+```
+  ต้องเห็น `no-cache, no-store, must-revalidate`
+☐ **L1.5 (ตรวจหลัง deploy)** ทดสอบบนมือถือจริง: เปิดแอปที่ติดตั้งบนหน้าจอหลัก (iOS ต้อง Add to Home Screen ก่อน) → `/me` → เปิดแจ้งเตือนบนเครื่องนี้ → กดทดสอบ → ต้องได้การแจ้งเตือน
+
+### L2 หมุนคีย์ — เฉพาะเมื่อสงสัยว่า Private Key รั่ว
+สร้างคู่ใหม่ (L1.2) → แทนค่า 3 ตัวใน Vercel → Redeploy · **ผลกระทบ:** การลงทะเบียนเครื่องเก่าทั้งหมดใช้ไม่ได้ (ผูกกับคีย์เดิม) — แอปลงทะเบียนใหม่ให้เองตอนผู้ใช้เปิดแอปครั้งถัดไป (ไม่ต้องทำอะไร) · ระหว่างนั้นเครื่องที่ยังไม่เปิดแอปจะไม่ได้ push (กระดิ่งในแอปยังทำงาน) · ไม่หมุนตามรอบเวลา
+
+### L3 ปิดฉุกเฉิน
+ลบ env `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` **ทั้ง 3 ตัว** ใน Vercel แล้ว **Redeploy** → ช่องทางปิดเงียบ (`push:false`) · ลบแค่บางตัว = บูตล้ม (ห้าม) · ข้อมูลการลงทะเบียนเดิมในฐานยังอยู่ ตั้ง env กลับแล้วใช้ต่อได้ (ถ้าคีย์คู่เดิม)
+
 ## ดูแลหลังปิดโปรเจกต์ (v1.0 · R18 §6)
 หลัง v1.0.0 ทีม agent ไม่ได้ทำงานต่อเนื่อง — ระบบอยู่ได้ด้วยตัวเองเป็นส่วนใหญ่ บทนี้บอกว่า **boss** ต้องทำอะไรและเมื่อไหร่ (agent ช่วยเมื่อ boss เปิดรอบใหม่) · กติกาเดิมยังใช้: ทุกอย่างเข้า `main` ผ่าน PR ที่ boss กด Merge เอง · ความลับอยู่ใน env/ตัวจัดการรหัสผ่านเท่านั้น
 
@@ -661,6 +691,7 @@ boss รันเอง (agent ไม่ออกรุ่น): `git switch main
 | `PIN_PEPPER_CURRENT_VERSION`, `PIN_PEPPER_V<n>` | ทุกที่ที่ต้อง login/สมัคร (บังคับตั้งแต่ R1) | แอปยังเริ่มได้ แต่ **health 503** (`pepper.ok:false`) และ login/สมัครตอบ `AUTH_MAINTENANCE` — ไม่มีใครถูกล็อก (G7) |
 | `TRUST_PROXY_HEADERS` | ไม่บังคับ — ตั้ง `1` เฉพาะ self-host หลัง proxy ที่เขียนทับ header IP (Vercel ไม่ต้องตั้ง) | ไม่เชื่อ header IP → ถัง `unknown` ร่วม เพดาน ×50 |
 | `LINE_MESSAGING_ACCESS_TOKEN`, `LINE_MESSAGING_CHANNEL_SECRET` | production เท่านั้น เมื่อจะเปิด LINE (ส่วน J) | ช่องทาง LINE ปิดเงียบ · กระดิ่งทำงานปกติ |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | ไม่บังคับ — ตั้ง **ครบ 3 ตัว** เมื่อจะเปิด Web Push (ส่วน L · Preview/Production คนละคู่คีย์) | ไม่ตั้งเลย = ช่องทางปิดเงียบ (`push:false`) · ตั้งไม่ครบ/รูปผิด = แอปไม่เริ่ม: ทุก URL 500 (G1) |
 | `LOG_LEVEL` | ไม่บังคับ (มีค่าเริ่มต้น) | ใช้ค่าเริ่มต้น |
 
 ## ภาคผนวก — การเก็บกวาด busy (R3)
