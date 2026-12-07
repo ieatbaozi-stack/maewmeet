@@ -189,3 +189,54 @@ describe('env ที่ R13 ลบ (ค้นหาสถานที่/แผ�
     }
   });
 });
+
+// ───────── Web Push (ADR 0018 §8): VAPID ครบ 3 = เปิด · ไม่มีเลย = ปิด · มีบางตัว/ผิดรูป = EnvError (ไม่มีค่าในข้อความ) ─────────
+describe('loadEnv — VAPID_*', async () => {
+  const { generateVAPIDKeys } = await import('web-push');
+  const { vapidConfig } = await import('@/lib/integrations/push/config');
+  const keys = generateVAPIDKeys();
+  const other = generateVAPIDKeys();
+  const full = { VAPID_PUBLIC_KEY: keys.publicKey, VAPID_PRIVATE_KEY: keys.privateKey, VAPID_SUBJECT: 'https://maewmeet.vercel.app' };
+
+  it('ไม่มีเลย = ผ่าน และช่องทางปิด · ครบ = เปิด (dev และ deployed)', () => {
+    expect(vapidConfig(loadEnv(devEnv()))).toBeNull();
+    const c = vapidConfig(loadEnv({ ...devEnv(), ...full }));
+    expect(c).toMatchObject({ publicKey: keys.publicKey, subject: full.VAPID_SUBJECT });
+    expect(c!.keyFingerprint).toMatch(/^[0-9a-f]{32}$/);
+    expect(vapidConfig(loadEnv({ ...devEnv(), ...full, VAPID_SUBJECT: 'mailto:ops@example.com' }))).not.toBeNull();
+    const deployed = { ...devEnv(), TURSO_DATABASE_URL: 'libsql://maewmeet-x.turso.io', TURSO_AUTH_TOKEN: 't', APP_ORIGIN: 'https://maewmeet.vercel.app', VERCEL_ENV: 'production' };
+    expect(vapidConfig(loadEnv(deployed))).toBeNull();
+    expect(vapidConfig(loadEnv({ ...deployed, ...full }))).not.toBeNull();
+  });
+
+  it('มีบางตัว → EnvError ระบุชื่อที่ขาด · ไม่มีค่าในข้อความ', () => {
+    const e = catchEnvError({ ...devEnv(), VAPID_PUBLIC_KEY: keys.publicKey });
+    expect([...e.variables].sort()).toEqual(['VAPID_PRIVATE_KEY', 'VAPID_SUBJECT']);
+    expect(e.message).not.toContain(keys.publicKey);
+    const e2 = catchEnvError({ ...devEnv(), VAPID_PRIVATE_KEY: keys.privateKey, VAPID_SUBJECT: full.VAPID_SUBJECT });
+    expect([...e2.variables]).toEqual(['VAPID_PUBLIC_KEY']);
+    expect(e2.message).not.toContain(keys.privateKey);
+  });
+
+  it('ผิดรูป: คีย์ผิดขนาด/ไม่ใช่ base64url · คู่คีย์ไม่ตรงกัน · subject http:/localhost/ข้อความ → EnvError ไม่มีค่า', () => {
+    const cases: [Record<string, string>, string][] = [
+      [{ VAPID_PUBLIC_KEY: 'abc' }, 'VAPID_PUBLIC_KEY'],
+      [{ VAPID_PRIVATE_KEY: keys.privateKey + '=' }, 'VAPID_PRIVATE_KEY'],
+      [{ VAPID_PUBLIC_KEY: other.publicKey }, 'VAPID_PUBLIC_KEY'],
+      [{ VAPID_SUBJECT: 'http://maewmeet.vercel.app' }, 'VAPID_SUBJECT'],
+      [{ VAPID_SUBJECT: 'https://localhost' }, 'VAPID_SUBJECT'],
+      [{ VAPID_SUBJECT: 'https://127.0.0.1' }, 'VAPID_SUBJECT'],
+      [{ VAPID_SUBJECT: 'owner' }, 'VAPID_SUBJECT'],
+    ];
+    for (const [over, name] of cases) {
+      const e = catchEnvError({ ...devEnv(), ...full, ...over });
+      expect(e.variables, JSON.stringify(over)).toContain(name);
+      expect(e.message).not.toContain(keys.privateKey);
+      for (const v of Object.values(over)) if (v.length > 8) expect(e.message).not.toContain(v);
+    }
+  });
+
+  it('ค่าว่าง (บรรทัด X= ใน .env.example) = ไม่ได้ตั้ง', () => {
+    expect(vapidConfig(loadEnv({ ...devEnv(), VAPID_PUBLIC_KEY: '', VAPID_PRIVATE_KEY: ' ', VAPID_SUBJECT: '' }))).toBeNull();
+  });
+});

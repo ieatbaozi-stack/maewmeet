@@ -251,3 +251,38 @@ export const LINE_LINK_RATE_LIMITS = {
   /** ข้อความรูปโค้ดใน webhook ต่อบัญชี LINE (คีย์เป็น HMAC ของ LINE user id) */
   attempt: { prefix: 'line:code:try', limit: 10, windowMs: 10 * MINUTE_MS },
 } as const;
+
+// ───────── Web Push (WEB_PUSH_CONTRACT · ADR 0018 §4–§7) ─────────
+/** เครื่องที่ลงทะเบียนได้ต่อผู้ใช้ — เกิน = ลบแถวที่ last_seen_at เก่าสุด (ADR 0018 §4) */
+export const PUSH_MAX_DEVICES_PER_USER = 10;
+
+/**
+ * ADR 0018 §5 · ตาราง retry เดียวกับ ADR 0007 (attempts ≤ 5 · backoff 2^attempts นาที)
+ * timeout ต่อคำขอ 10 วินาที · perRun = เพดานแถวต่อรอบ · cron ใช้งบเวลาเดียวกับ REMINDER_CRON.budgetMs (ตัดก่อนแถวถัดไป — เหลือไปรอบหน้า)
+ */
+export const PUSH_DISPATCH = {
+  perRun: 60,
+  maxAttempts: 5,
+  timeoutMs: 10_000,
+  /** ส่งหลังตอบ API (after()) · เกินเวลา = เหลือให้ cron */
+  afterResponseBudgetMs: 20_000,
+  /** ล้มติดกันถึงเท่านี้ → cron รายวันลบ subscription (ADR 0018 §5) */
+  deleteAfterFailures: 10,
+  /** ADR 0018 §5: ไม่เกิน 4096 หลังเข้ารหัส (aes128gcm overhead 103 ไบต์) */
+  maxPayloadBytes: 3993,
+  /** TTL ของชนิดที่ไม่ใช่เตือนนัด (วินาที) */
+  defaultTtlSec: 86_400,
+  /** เตือน 1 ชม. ไม่เกินนี้ (วินาที) */
+  reminder1hMaxTtlSec: 3_600,
+  /** VAPID JWT: อายุ 12 ชม. · ใช้ซ้ำจนเหลือ < 1 ชม. แล้วค่อยสร้างใหม่ (Apple: ไม่สร้างถี่กว่าชั่วโมงละครั้ง · exp ≤ 24 ชม.) */
+  jwtTtlSec: 12 * 3_600,
+  jwtRenewBeforeSec: 3_600,
+} as const;
+
+/** ADR 0018 §7: rate limit ต่อผู้ใช้ (takeSlots · rate_limit_bucket) */
+export const PUSH_RATE_LIMITS = {
+  /** PUT /api/me/push/subscription + DELETE /api/me/push/subscription/:id + PATCH /api/me/push */
+  write: { prefix: 'push:write:u', limit: 20, windowMs: 10 * MINUTE_MS },
+  /** POST /api/me/push/test */
+  test: { prefix: 'push:test:u', limit: 3, windowMs: 10 * MINUTE_MS },
+} as const;
