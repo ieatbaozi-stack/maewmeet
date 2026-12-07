@@ -600,6 +600,11 @@ Layout `(app)` เรียก `getActor` → anonymous → redirect `/login` ·
 | R10 | `GET /api/me/line` | `self.read` | actor | สถานะเชื่อม LINE ของฉัน (ไม่ส่ง LINE user id ออก) | Platform |
 | R10 | `POST /api/me/line` | `self.update` | actor | สร้างโค้ดเชื่อม (คืนครั้งเดียว · DB เก็บ HMAC · อายุ 10 นาที) → 201 · RL `line:code:create` | Platform |
 | R10 | `DELETE /api/me/line` | `self.update` | actor | ยกเลิกการเชื่อม | Platform |
+| WEB_PUSH | `GET /api/me/push` | `self.read` | actor | `{available, vapidPublicKey, preview, devices:[{id, createdAt, lastSuccessAt, isThisSession}]}` · ไม่มี env VAPID = `available:false`, `vapidPublicKey:null` · ไม่คืน endpoint/คีย์ (ADR 0018 §3) | Platform |
+| WEB_PUSH | `PATCH /api/me/push` | `self.update` | actor | `{preview:'full'\|'hidden'}` (`.strict()`) → `user.push_preview` (D2) · ใช้ได้แม้ไม่มี env VAPID · RL `push:write:u` | Platform |
+| WEB_PUSH | `PUT /api/me/push/subscription` | `self.update` | actor | `{endpoint, keys:{p256dh, auth}, expirationTime?}` (`.strict()`) · upsert ตาม endpoint ผูก session ปัจจุบัน · ตรวจ endpoint (allowlist โฮสต์ · กัน SSRF) + ขนาดคีย์ → 400 `VALIDATION` · เกิน 10 เครื่อง/คน ลบตัว `last_seen_at` เก่าสุด · ไม่มี env = `FEATURE_DISABLED` · RL `push:write:u` · คืน `{device}` | Platform |
+| WEB_PUSH | `DELETE /api/me/push/subscription/:id` | `self.update` | actor | ลบเครื่องของตัวเอง · ของคนอื่น/ไม่มี → 404 `NOT_FOUND` (เท่ากัน) · RL `push:write:u` | Platform |
+| WEB_PUSH | `POST /api/me/push/test` | `self.update` | actor | ส่งข้อความทดสอบไปเครื่องของ session นี้ทันที (ไม่เขียนกระดิ่ง ไม่ผ่าน outbox) → `{sent, failed}` · ไม่มีเครื่องของ session นี้ → 404 · 404/410 จาก push service = ลบ subscription · ไม่มี env = `FEATURE_DISABLED` · RL `push:test:u` | Platform |
 | R18 S1 | `POST /api/appointments/:id/share-link` | `appointment.share.create` | actor | get-or-create ลิงก์ของฉันสำหรับนัดนี้ → `{url, linkId, createdAt, reused}` (กดซ้ำได้ลิงก์เดิม) · สมาชิกทุก role · SA ที่ไม่ใช่สมาชิก 403 · นัดยกเลิก 409 `APPOINTMENT_CANCELLED` · จบแล้ว 409 `APPOINTMENT_PAST` · คนนอก/กลุ่มลบ 404 · RL `share:create:u` · audit `appointment.share.create` (meta `linkId` ไม่มี token) | Platform |
 | R18 S2 | `DELETE /api/appointments/:id/share-links/:lid` | `appointment.share.revoke` | actor | ผู้สร้างลิงก์ · ผู้สร้างนัด · admin/mod · SA (audited) · `:lid` ไม่ใช่ของนัด `:id` → 404 (กัน IDOR) · RL `share:revoke:u` | Platform |
 | R18 S4 | `POST /api/share/join` | `appointment.guest.join` | actor | body `{token}` (`.strict()` · token ไม่อยู่ใน path ของ API) · ผล `{status:'guest'\|'member', appointmentId, joined}` (`joined:false` = เป็นแขก/สมาชิกอยู่แล้ว) · ใช้ไม่ได้ → 404 `SHARE_LINK_INVALID` (ทุกเหตุ body เดียวกัน) / 410 `SHARE_LINK_EXPIRED` · เต็ม → 409 `SHARE_FULL {max:10}` · RL `share:join:u`/`share:join:ip` (นับเฉพาะ token ใช้ไม่ได้) + `share:guest:u` | Platform |
@@ -642,7 +647,7 @@ Layout `(app)` เรียก `getActor` → anonymous → redirect `/login` ·
 | แชร์นัด (R18) | `SHARE_LINK_INVALID`(404 · body เดียวกันทุกเหตุ: ไม่มี/ผิดรูป/ยกเลิก/ผู้สร้างออก/แขกที่ถูกนำออก) `SHARE_LINK_EXPIRED`(410 · ไม่บอกเหตุผล: นัดจบ/ยกเลิก/กลุ่มลบ) `SHARE_FULL`(409 · params `{max: 10}`) — ADR 0016 §5.4, §8.2 |
 ทุกรหัสมีคีย์ `errors.<CODE>` ใน `messages/th.json` และ `en.json` (ADR 0008 เทสต์ข้อ 4)
 
-## 7. ตัวแปร env (ตรงกับ `.env.example` ที่ v1.0.0 — ไม่มีค่าจริง · R16, R17 และ R18 ไม่มีตัวแปรใหม่)
+## 7. ตัวแปร env (ตรงกับ `.env.example` ที่ v1.0.0 — ไม่มีค่าจริง · R16, R17 และ R18 ไม่มีตัวแปรใหม่ · รอบ WEB_PUSH เพิ่ม `VAPID_*` 3 ตัว)
 แหล่งความจริง: `.env.example` (เจ้าของ OPS) + schema zod ใน `src/lib/shared/env.ts` · ขั้นตั้งค่าบน Vercel และวิธีสร้างความลับ: `docs/OPERATIONS.md` (ส่วน C, D, J) · ห้ามใส่ค่าจริงในไฟล์/แชท/PR (กฎ 7)
 
 | ตัวแปร | ต้องมีเมื่อ | ใช้ทำอะไร |
@@ -659,6 +664,9 @@ Layout `(app)` เรียก `getActor` → anonymous → redirect `/login` ·
 | `SERVER_TIMING_ENABLED` | ไม่บังคับ | R7: `true\|false` · ว่าง = เปิดยกเว้น `VERCEL_ENV=production` · header มีแค่จำนวน query + เวลา |
 | `LINE_MESSAGING_ACCESS_TOKEN` | Production เท่านั้น (R10) | Channel access token ของ LINE OA ใช้ Push/Reply · ว่าง = ช่องทาง LINE ปิดเงียบ กระดิ่งทำงานปกติ |
 | `LINE_MESSAGING_CHANNEL_SECRET` | Production เท่านั้น (R10) | ตรวจ `X-Line-Signature` ของ `POST /api/line/webhook` |
+| `VAPID_PUBLIC_KEY` | ไม่บังคับ (WEB_PUSH · ต้องครบทั้ง 3 ตัว `VAPID_*`) | base64url ของ public key P-256 แบบ uncompressed 65 ไบต์ · ไม่ลับ ส่งให้ client ผ่าน server component (ไม่ใช้ `NEXT_PUBLIC_`) · ต้องคู่กับ private key · ไม่มีทั้ง 3 = ช่องทาง Web Push ปิดเงียบ (ไม่เขียน outbox · การ์ดใน `/me` ไม่แสดง) · มีบางตัว/ผิดรูป/ไม่คู่กัน = แอปล้มตอนเริ่ม (ADR 0018 §8) |
+| `VAPID_PRIVATE_KEY` | 〃 | base64url ของ private key P-256 32 ไบต์ · **ลับ** · Preview กับ Production ใช้คู่คีย์แยกกัน |
+| `VAPID_SUBJECT` | 〃 | `https://…` (ไม่ใช่ localhost/loopback) หรือ `mailto:` — Apple ปฏิเสธรูปอื่น |
 
 ไม่ใช้แล้ว (ลบจาก `.env.example`): `PLACE_SEARCH_ENABLED`, `NOMINATIM_BASE_URL`, `NOMINATIM_CONTACT`, `NEXT_PUBLIC_MAP_TILE_URL`, `NEXT_PUBLIC_MAP_ATTRIBUTION` (R13 เอาค้นหาสถานที่/แผนที่ออก) · ไม่ใช้ LINE Login (`LINE_LOGIN_*` ไม่มี — เชื่อมบัญชีด้วยโค้ดในแชท OA ตาม ADR 0011)
 ตัวแปรที่ Vercel ใส่ให้เอง (ไม่อยู่ใน `.env.example`): `VERCEL`, `VERCEL_URL`, `VERCEL_ENV` · เทสต์ (Vitest) สร้าง `TURSO_DATABASE_URL=file:<tmp>` และความลับสุ่มต่อรอบเอง · แอป **ล้มตอนเริ่ม** ถ้าตัวแปร "ต้องมี" หายหรือสั้นเกิน (zod ใน `src/lib/shared/env.ts`) — ยกเว้น pepper ที่ล้มเป็น `AUTH_MAINTENANCE` แทน
@@ -731,7 +739,7 @@ Layout `(app)` เรียก `getActor` → anonymous → redirect `/login` ·
 - [A1] Apple — Safari Web Content Guide: Configuring Web Applications (`apple-touch-icon` + sizes, `apple-mobile-web-app-capable`, status-bar-style · เอกสาร archive อัปเดต 2016-12-12 ใช้เป็นประวัติ) — https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html
 - [A2] WebKit — WebKit Features in Safari 26.0 ("By default, every website added to the Home Screen opens as a web app"; manifest ยังใช้ไอคอน) — https://webkit.org/blog/17333/webkit-features-in-safari-26-0/
 
-## 11. Rate limit ที่ wrapper + ข้อจำกัดที่รู้ (R16 · R18)
+## 11. Rate limit ที่ wrapper + ข้อจำกัดที่รู้ (R16 · R18 · WEB_PUSH)
 ที่มา: [R16_CONTRACT](../contracts/R16_CONTRACT.md) §1 (H1–H6), §5 (ผลตัดสิน boss 2026-11-18), §6 · อ่านโค้ด `feat/r16-cleanup` 2026-11-19 (`git diff 9db2c08..HEAD -- src`) · R18: [R18_CONTRACT](../contracts/R18_CONTRACT.md) §2 H1–H3, §S · อ่านโค้ด `feat/r18-v1` ที่ `091a2d4` (2026-11-22)
 
 ### 11.1 ถัง rate limit ใหม่ (`src/lib/shared/limits.ts` — เก็บใน `rate_limit_bucket` เหมือนถังอื่น นับรวมข้าม instance)
@@ -770,6 +778,12 @@ Layout `(app)` เรียก `getActor` → anonymous → redirect `/login` ·
 | `share:view:ip` | 120 / 15 นาที / IP | 〃 | ทุกการเรนเดอร์หน้า `/i/[token]` (หน้า RSC จองเอง — ข้อยกเว้นของ "หน้า Server Component ไม่นับถัง" ในข้อ 11.3/security-r16 Info 3) · เกิน → หน้า "ลองใหม่ภายหลัง" ไม่มีข้อมูลนัด |
 | `share:guest:remove:u` | 60 / 10 นาที / ผู้ใช้ | 〃 | สมาชิกนำแขกออก หลังด่านสิทธิ์ |
 | (แขกตอบ RSVP) | `appt:rsvp` เดิม 120 / 10 นาที | `APPOINTMENT_WRITE_RATE_LIMITS.rsvp` | ถังเดียวกับสมาชิก |
+
+### 11.5 ถัง rate limit ของ Web Push (รอบ WEB_PUSH · [ADR 0018](../adr/0018-web-push.md) §7 · อยู่ใน `rate_limit_bucket` เดิม)
+| prefix | เพดาน | ที่ประกาศ | นับ |
+|---|---|---|---|
+| `push:write:u` | 20 / 10 นาที / ผู้ใช้ | `PUSH_RATE_LIMITS.write` (`src/lib/shared/limits.ts`) · จองใน `src/lib/data/services/push.ts` ผ่าน `takeSlots` | `PUT /api/me/push/subscription` + `DELETE /api/me/push/subscription/:id` + `PATCH /api/me/push` (ถังเดียว) |
+| `push:test:u` | 3 / 10 นาที / ผู้ใช้ | `PUSH_RATE_LIMITS.test` | `POST /api/me/push/test` |
 
 - **H2 — pre-check ก่อนคิว `serialized`:** อ่านถังแบบไม่เขียน (peek) ก่อนเข้าคิว ถ้าถังใดเต็มอยู่แล้ว → 429 ทันที · ถัง `share:*` ใช้ `precheckRates` (`src/lib/auth/throttle.ts`) ผ่าน `takeSlots` (`src/lib/data/rate-slots.ts`) · การใช้โค้ดเชิญ peek เองใน `redeemInviteCode` (`src/lib/data/services/invites.ts`): `redeem:ip`/`redeem:u` เต็ม → 429 · `redeem:all` เต็ม → 429 เฉพาะเมื่อถัง IP หรือผู้ใช้ของผู้เรียก > 0 · ไม่ได้แทนการจองจริง (ยังจองแบบอะตอมมิกใน `serialized` เหมือนเดิม — pre-check เป็นแค่ทางลัดราคาถูก การล็อกเดิมไม่เปลี่ยน) · เทสต์ `tests/auth/redeem-limits.test.ts`, `tests/auth/share-rate-limits.test.ts`
 - ไม่มีถังรวมทั้งระบบสำหรับ `share:join` (ตั้งใจ): token 128 บิตเดาออนไลน์ไม่ได้ ต่างจากโค้ดเชิญ ~39.6 บิต (คอมเมนต์ใน `throttle.ts`)

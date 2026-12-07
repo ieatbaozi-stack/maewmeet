@@ -43,11 +43,13 @@ boss ถาม (2026-12-06): เอาแจ้งเตือนเดียว
 ### 3. API (ลงทะเบียนใน `src/app/api/_lib/manifest.ts` · `auth: 'actor'` · actor จาก session เท่านั้น · กฎ 6 · ชื่อ action RBAC platform กำหนด)
 | Method + path | ทำอะไร | หมายเหตุ |
 |---|---|---|
-| `GET /api/me/push` | `{ available, preview, devices: [{id, createdAt, lastSuccessAt, isThisSession}] }` | ไม่คืน endpoint/คีย์ |
-| `PATCH /api/me/push` | ตั้ง `{ preview: 'full' \| 'hidden' }` (D2) | **[A]** ผูกผู้ใช้จาก session · ค่าอื่น = 400 · rate limit ถังเดียวกับ `PUT` |
+| `GET /api/me/push` | `{ available, vapidPublicKey, preview, devices: [{id, createdAt, lastSuccessAt, isThisSession}] }` · ไม่มี env = `available: false`, `vapidPublicKey: null` | ไม่คืน endpoint/คีย์ · ทางหลักของ public key ยังเป็น prop จาก server component (§2) |
+| `PATCH /api/me/push` | ตั้ง `{ preview: 'full' \| 'hidden' }` (D2) → คืน `{ preview }` | **[A]** ผูกผู้ใช้จาก session · ค่าอื่น = 400 · ใช้ได้แม้ไม่มี env (ค่าตั้งของบัญชี) · rate limit ถังเดียวกับ `PUT` |
 | `PUT /api/me/push/subscription` | upsert `{endpoint, keys:{p256dh, auth}}` ผูก `user_id` + `session_id` ปัจจุบัน | ตรวจตาม §7 · rate limit · endpoint เดิมของผู้ใช้อื่น = ย้ายมาเป็นของคนนี้ |
 | `DELETE /api/me/push/subscription/[id]` | ลบแถวของตัวเอง | แถวของคนอื่น = 404 (ไม่บอกว่ามีอยู่) |
-| `POST /api/me/push/test` | ส่ง push ทดสอบไปเครื่องของ session นี้ | rate limit เข้ม · ไม่เขียนกระดิ่ง |
+| `POST /api/me/push/test` | ส่ง push ทดสอบไปเครื่องของ session นี้ → `{ sent, failed }` | rate limit เข้ม · ไม่เขียนกระดิ่ง · ไม่มีเครื่องของ session นี้ = 404 |
+
+`PUT` และ `test` เมื่อไม่มี env VAPID → `FEATURE_DISABLED` (`DELETE`/`PATCH` ใช้ได้เสมอ) · route จริงและถัง rate limit: [ARCHITECTURE §5 และ §11.5](../design/ARCHITECTURE.md) (implement 2026-12-08 · `dc27b8c`)
 
 ### 4. Schema (โครงร่าง · ค่าละเอียดเป็นของ platform · migration `0008`)
 ```sql
