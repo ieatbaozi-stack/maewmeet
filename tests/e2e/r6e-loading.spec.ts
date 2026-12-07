@@ -1,8 +1,8 @@
-// R6E-10 — สัญญาณโหลด (E12)
-//   นำทางช้า (หน่วง route) → แถบ progress ขึ้นภายใน ~150 ms + role=status ข้อความ sr-only · นำทางเร็ว → ไม่กระพริบ (ไม่เคยเป็น active)
-//   ปุ่มที่กำลังส่ง: วงหมุน + aria-busy + disabled + ความกว้างคงที่ + กดซ้ำไม่ส่งซ้ำ
-//   reduced-motion: วงหมุน/แถบ progress ไม่มี animation (แต่ยังเห็น) · transition ของ sheet ≤ 200 ms เฉพาะ transform/opacity
-import type { Page } from '@playwright/test';
+// R6E-10 + Perf/UX L2–L5 — สัญญาณโหลด (E12) แบบแมว
+//   ไม่มีกล่อง skeleton / ข้อความ "กำลังโหลด" ที่มองเห็น / เส้น progress ด้านบน (ของเดิมถูกถอดแล้ว)
+//   โหลดช้า (หน่วง route) → แมว (.mm-loader role=status) โผล่ · โหลดเร็ว → ไม่เห็นแมว (opacity 0 ตลอด) · จุดที่ client คุม โผล่แล้วค้างขั้นต่ำ
+//   ปุ่มที่กำลังส่ง: วงหมุน + aria-busy + disabled + ความกว้างคงที่ + กดซ้ำไม่ส่งซ้ำ (ไม่เปลี่ยน)
+//   reduced-motion: แมวนิ่ง (ยังโผล่หลังหน่วง) · วงหมุนไม่หมุน · transition ของ sheet ≤ 200 ms เฉพาะ transform/opacity
 import { expect, test } from './support/auth';
 import { addButton, openCalendar } from './support/calendar-ui';
 import { watchConsole } from './support/fixtures';
@@ -13,154 +13,159 @@ import { daysAhead, isHydration, makeScene } from './support/appt';
 const locale: Locale = 'th';
 const T = (k: string, v?: Record<string, string | number>) => msg(locale, k, v);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const CAL_API = (u: URL) => /^\/api\/groups\/[^/]+\/calendar$/.test(u.pathname);
 
-/** เก็บลำดับค่า data-phase ของแถบนำทางไว้ใน window.__phases */
-async function recordPhases(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const w = window as unknown as { __phases: string[] };
-    w.__phases = [];
-    const el = document.querySelector('[data-testid="nav-progress"]') as HTMLElement;
-    w.__phases.push(el.dataset.phase ?? '');
-    new MutationObserver(() => w.__phases.push(el.dataset.phase ?? '')).observe(el, { attributes: true, attributeFilter: ['data-phase'] });
-  });
-}
-const phases = (page: Page) => page.evaluate(() => (window as unknown as { __phases: string[] }).__phases);
+/** ของที่ถอดออกแล้ว (Perf/UX L2–L5) ต้องไม่อยู่ใน DOM เลย */
+const REMOVED = '[data-testid="nav-progress"], .nav-progress-bar, [data-testid="skeleton-hold"], [class*="skeleton"], .loading-note, [data-nav-loading]';
 
-test.describe('R6E-10 โหลดลื่น', () => {
+test.describe('R6E-10 + Perf/UX โหลดแบบแมว', () => {
   test.beforeEach(({}, testInfo) => {
     test.skip(testInfo.project.name !== 'mobile-390', 'รันที่ mobile-390 ตัวเดียว');
   });
 
-  test('R6E-10: นำทางช้า = เห็น progress · นำทางเร็ว = ไม่กระพริบ', async ({ newDevice, baseURL }) => {
+  test('L2/L5: โหลดช้า = แมวทั้งหน้าโผล่ · ไม่มีกล่อง/ข้อความโหลดที่เห็น/เส้น progress', async ({ newDevice, baseURL }) => {
     test.setTimeout(120_000);
     const scene = await makeScene(newDevice, baseURL!, { locale, labels: ['Ann'] });
     const a = scene.members[0]!.page;
     const problems = watchConsole(a);
     await go(a, '/');
-    await expect(a.getByTestId('nav-progress')).toHaveAttribute('data-phase', 'idle');
-    await expect(a.getByTestId('nav-progress')).toHaveAttribute('role', 'status');
+    await expect(a.locator(REMOVED), 'ไม่มีของเดิมที่ถอดแล้วในหน้าปกติ').toHaveCount(0);
     const nav = a.getByRole('navigation', { name: T('nav.label') });
 
-    // เร็ว: ใช้หน่วงจริง (--loading-delay = 150 ms, ไม่ยกค่า) · ความเร็วของนำทางจริงขึ้นกับเครื่อง/เซิร์ฟเวอร์ (หน้า /groups ที่เครื่องช้า
-    // ใช้เกิน 150 ms เองได้) จึงคุมจังหวะด้วยตัวเอง: คลิกลิงก์ภายในจริง (ให้ NavProgress เริ่มนับ) แล้ว "จบนำทาง" ด้วย history.pushState หลังเวลาที่กำหนด
-    // (Next ซิงก์ usePathname ให้ · ไม่มี loading boundary) — ตัวนับเวลาจริงของ NavProgress ทำงานเต็มรูป ไม่มี mock
-    const delayMs = await a.evaluate(() => {
-      const raw = getComputedStyle(document.documentElement).getPropertyValue('--loading-delay').trim(); // CSS ย่อแล้วอาจเป็น .15s
-      return raw.endsWith('ms') ? parseFloat(raw) : parseFloat(raw) * 1000;
-    });
-    expect(delayMs, '--loading-delay จริง ไม่ถูกยก').toBe(150);
-    const synthNav = (finishAfterMs: number, path: string) =>
-      a.evaluate(
-        ([ms, to]) =>
-          new Promise<{ activeAt: number | null }>((resolve) => {
-            const el = document.querySelector('[data-testid="nav-progress"]') as HTMLElement;
-            let activeAt: number | null = null;
-            let t0 = 0;
-            const mo = new MutationObserver(() => {
-              if (el.dataset.phase === 'active' && activeAt === null) activeAt = performance.now() - t0;
-            });
-            mo.observe(el, { attributes: true, attributeFilter: ['data-phase'] });
-            const link = document.createElement('a');
-            link.href = to;
-            link.textContent = 'synthetic';
-            link.addEventListener('click', (e) => e.preventDefault());
-            document.body.appendChild(link);
-            t0 = performance.now();
-            link.click();
-            setTimeout(() => {
-              window.history.pushState(null, '', to);
-              setTimeout(() => {
-                mo.disconnect();
-                link.remove();
-                resolve({ activeAt });
-              }, 700);
-            }, ms);
-          }),
-        [finishAfterMs, path] as const,
-      );
-    const fast = await synthNav(60, '/groups');
-    expect(fast.activeAt, 'นำทางที่จบใน 60 ms (< 150 ms) ไม่แสดงแถบ').toBeNull();
-    await expect(a.getByTestId('nav-progress')).toHaveAttribute('data-phase', 'idle');
-
-    // ช้า (หน่วง 1500 ms) → active ภายใน ~150 ms (+เผื่อ) แล้วจบเป็น idle
     await a.route((u) => u.pathname === '/calendar', async (route) => {
       await sleep(1500);
       await route.continue();
     });
-    await recordPhases(a);
-    // วัดในหน้าจริง: เวลาตั้งแต่คลิกถึงครั้งแรกที่ data-phase=active ต้อง ≥ 150 ms (หน่วงจริง ไม่ขึ้นก่อนเวลา)
-    await a.evaluate(() => {
-      const w = window as unknown as { __click: number; __active: number };
-      w.__click = 0;
-      w.__active = 0;
-      document.addEventListener('click', () => { w.__click = performance.now(); }, { capture: true, once: true });
-      const el = document.querySelector('[data-testid="nav-progress"]') as HTMLElement;
-      new MutationObserver(() => { if (el.dataset.phase === 'active' && !w.__active) w.__active = performance.now(); }).observe(el, { attributes: true, attributeFilter: ['data-phase'] });
-    });
     const t0 = Date.now();
     await nav.getByRole('link', { name: T('nav.calendar'), exact: true }).click();
-    await expect(a.getByTestId('nav-progress')).toHaveAttribute('data-phase', 'active', { timeout: 900 });
-    expect(Date.now() - t0, 'แถบขึ้นเร็วพอ (ไม่ช้าเกิน ~0.9 วินาที)').toBeLessThan(900);
-    await expect(a.getByTestId('nav-progress')).toContainText(T('common.navLoading'));
-    const lag = await a.evaluate(() => {
-      const w = window as unknown as { __click: number; __active: number };
-      return w.__active - w.__click;
-    });
-    expect(lag, 'แถบขึ้นหลังหน่วงจริง ≥ 150 ms (ไม่ขึ้นก่อน)').toBeGreaterThanOrEqual(149);
-    const during = await a.getByTestId('nav-progress').locator('.nav-progress-bar').evaluate((el) => {
-      const r = el.getBoundingClientRect();
+    const loader = a.getByTestId('page-loading');
+    // แมวโผล่หลังหน่วง ~200 ms (CSS) แล้ว opacity ขึ้นเป็น 1 · วัดจากเวลาคลิก ไม่ผูกกับเครื่อง (ขอบบนใจกว้างกว่า 1.5 s ที่หน่วง)
+    await expect(loader).toHaveCSS('opacity', '1', { timeout: 1400 });
+    expect(Date.now() - t0, 'แมวโผล่ก่อนหน้าใหม่มา (route ยังหน่วงอยู่)').toBeLessThan(1500);
+    await expect(loader).toHaveAttribute('role', 'status');
+    await expect(loader.locator('svg.mm-cat')).toBeVisible();
+    expect(await loader.locator('.mm-cat > g').evaluate((el) => getComputedStyle(el).animationName), 'แมวขยับ (ปกติ)').not.toBe('none');
+    // ข้อความมีเฉพาะ screen reader (sr-only) · ไม่มีส่วนอื่นในแมวนอกจากภาพ + ข้อความ sr-only · ไม่มีกล่อง (พื้นหลัง/ขอบโปร่งใส)
+    await expect(loader.locator('.sr-only')).toHaveText(T('states.loaderLabel'));
+    await expect(loader.locator(':scope > :not(svg):not(.sr-only)')).toHaveCount(0);
+    const box = await loader.evaluate((el) => {
       const cs = getComputedStyle(el);
-      return { h: r.height, top: r.top, animation: cs.animationName, vw: document.documentElement.clientWidth, w: r.width };
+      return { bg: cs.backgroundColor, border: cs.borderTopWidth, shadow: cs.boxShadow };
     });
-    expect(during.top).toBe(0);
-    expect(during.h).toBeGreaterThan(0);
-    expect(during.animation).not.toBe('none');
-    await expect(a).toHaveURL(/\/calendar/, { timeout: 8000 });
-    await expect(a.getByTestId('nav-progress')).toHaveAttribute('data-phase', 'idle', { timeout: 4000 });
-    expect(await phases(a)).toEqual(expect.arrayContaining(['active', 'done', 'idle']));
-    await expect(a.getByTestId('nav-progress')).not.toContainText(T('common.navLoading'));
-    await a.unroute((u) => u.pathname === '/calendar');
+    expect(box.bg, 'ไม่มีกล่อง').toBe('rgba(0, 0, 0, 0)');
+    expect(box.border).toBe('0px');
+    expect(box.shadow).toBe('none');
+    // ไม่มีข้อความ "โหลด" ที่ตามองเห็นที่ใดในหน้า (นอก .sr-only) · ไม่มีของเดิมที่ถอดแล้ว
+    const visibleLoadingText = await a.evaluate(() => {
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const hits: string[] = [];
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        const el = (n as Text).parentElement;
+        if (el && /โหลด|loading/i.test(n.textContent ?? '') && !el.closest('.sr-only, script, style')) hits.push(n.textContent!.trim());
+      }
+      return hits;
+    });
+    expect(visibleLoadingText, 'ไม่มีข้อความโหลดที่มองเห็น').toEqual([]);
+    await expect(a.locator(REMOVED), 'ระหว่างโหลดไม่มีกล่อง/เส้น progress').toHaveCount(0);
 
+    await expect(a).toHaveURL(/\/calendar/, { timeout: 8000 });
+    await expect(a.getByTestId('page-loading')).toHaveCount(0);
+    await a.unroute((u) => u.pathname === '/calendar');
     expect(problems.filter((x) => !isHydration(x)), 'console').toEqual([]);
   });
 
-  test('R15a: skeleton ที่ขึ้นแล้วค้างอย่างน้อย 250 ms หลังเริ่มเห็น (150 + 250 = 400 ms จากเริ่มโหลด)', async ({ newDevice, baseURL }) => {
+  test('L3: โหลดเร็ว = ไม่เห็นแมว (หน่วง CSS 200 ms จริง · opacity 0 ก่อนถึงเวลา)', async ({ newDevice, baseURL }) => {
+    test.setTimeout(120_000);
+    const scene = await makeScene(newDevice, baseURL!, { locale, labels: ['Ann'] });
+    const a = scene.members[0]!.page;
+    await openCalendar(a, { gid: scene.gid, view: 'month', date: daysAhead(14) });
+
+    // (ก) กำหนดแน่นอน ไม่ขึ้นกับความเร็วเครื่อง: ตัวโหลดที่เพิ่งใส่เข้า DOM ต้องโปร่งใสทันที และหน่วง 200 ms ก่อนค่อยโผล่ (ใช้ CSS ของแอปจริง)
+    const probe = await a.evaluate(async () => {
+      const el = document.createElement('div');
+      el.className = 'mm-loader';
+      el.dataset.size = 'inline';
+      el.textContent = 'x';
+      document.querySelector('main')!.appendChild(el);
+      const cs = getComputedStyle(el);
+      const out = { opacityAtInsert: cs.opacity, delay: cs.animationDelay, delayVar: getComputedStyle(document.documentElement).getPropertyValue('--loader-delay').trim() };
+      el.remove();
+      return out;
+    });
+    expect(probe.opacityAtInsert, 'เพิ่งโผล่ใน DOM = มองไม่เห็น').toBe('0');
+    expect(probe.delay).toBe('0.2s');
+    expect(probe.delayVar, '--loader-delay จริง').toMatch(/^(200ms|\.2s|0\.2s)$/);
+
+    // (ข) นำทางเดือนจริง (ไม่หน่วง): ตัวโหลดทุกตัวที่เคยอยู่ใน DOM จะมี opacity > 0 ได้ก็ต่อเมื่ออยู่ใน DOM นานจน CSS หน่วงครบเท่านั้น
+    // (กฎนี้เป็นจริงไม่ว่าเครื่องเร็ว/ช้า → ไม่ flaky · เร็ว = ไม่เคยเห็นแมว ช้า = เห็นหลัง ≥ ~200 ms)
+    await a.evaluate(() => {
+      const w = window as unknown as { __cat: { seen: boolean; violation: string | null; shown: number } };
+      w.__cat = { seen: false, violation: null, shown: 0 };
+      const born = new WeakMap<Element, number>();
+      const sample = () => {
+        const now = performance.now();
+        for (const el of document.querySelectorAll('.mm-loader')) {
+          if (!born.has(el)) { born.set(el, now); w.__cat.seen = true; }
+          const op = Number(getComputedStyle(el).opacity);
+          if (op > 0.02) {
+            w.__cat.shown++;
+            if (now - born.get(el)! < 150) w.__cat.violation = `opacity ${op} หลังอยู่ใน DOM เพียง ${Math.round(now - born.get(el)!)} ms`;
+          }
+        }
+      };
+      new MutationObserver(sample).observe(document.body, { childList: true, subtree: true });
+      setInterval(sample, 10);
+    });
+    for (let i = 0; i < 3; i++) {
+      await a.getByTestId('cal-next').click();
+      await expect(a.getByTestId('cal-month')).toBeVisible();
+      await expect(a.getByTestId('cal-loading')).toHaveCount(0, { timeout: 8000 });
+    }
+    const cat = await a.evaluate(() => (window as unknown as { __cat: { seen: boolean; violation: string | null; shown: number } }).__cat);
+    expect(cat.violation, 'แมวโผล่ก่อนถึงเวลา').toBeNull();
+  });
+
+  test('L3/L4: จุดที่ client คุม — โหลดช้ากว่า 200 ms แล้วแมวโผล่ ค้างขั้นต่ำ 200 ms (200 + 200 = 400 ms จากเริ่มโหลด)', async ({ newDevice, baseURL }) => {
     test.setTimeout(120_000);
     const scene = await makeScene(newDevice, baseURL!, { locale, labels: ['Ann'] });
     const a = scene.members[0]!.page;
     await openCalendar(a, { gid: scene.gid, view: 'month', date: daysAhead(14) });
     await expect(a.getByTestId('cal-loading')).toHaveCount(0);
-    // หน่วงคำตอบปฏิทิน 200 ms (> 150 ms ที่ skeleton เริ่มเห็น) → เสร็จตอน ~200 ms แต่ skeleton ต้องค้างถึง ~400 ms
-    await a.route((u) => /^\/api\/groups\/[^/]+\/calendar$/.test(u.pathname), async (route) => {
+    // หน่วงคำตอบปฏิทิน 300 ms (> 200 ms ที่แมวเริ่มโผล่) → เสร็จตอน ~300 ms แต่แมวต้องค้างถึง ~400 ms
+    await a.route(CAL_API, async (route) => {
       const res = await route.fetch();
-      await sleep(200);
+      await sleep(300);
       await route.fulfill({ response: res });
     });
     await a.evaluate(() => {
-      const w = window as unknown as { __skel: { on: number; off: number; click: number } };
-      w.__skel = { on: 0, off: 0, click: 0 };
-      // เวลาคลิก (capture) = ขอบเริ่มที่แน่นอน: since ของ useMinSkeleton ตั้งหลังคลิกเสมอ
-      document.addEventListener('click', () => { w.__skel.click = performance.now(); }, { capture: true, once: true });
+      const w = window as unknown as { __cat: { on: number; off: number; click: number; maxOpacity: number } };
+      w.__cat = { on: 0, off: 0, click: 0, maxOpacity: 0 };
+      // เวลาคลิก (capture) = ขอบเริ่มที่แน่นอน: since ของ useLoaderHold ตั้งหลังคลิกเสมอ (แนวทางเดียวกับ #64 — ทนเครื่อง CI ที่ช้า)
+      document.addEventListener('click', () => { w.__cat.click = performance.now(); }, { capture: true, once: true });
       const probe = () => {
         const n = performance.now();
-        const present = !!document.querySelector('[data-testid="cal-loading"]');
-        if (present && !w.__skel.on) w.__skel.on = n;
-        if (!present && w.__skel.on && !w.__skel.off) w.__skel.off = n;
+        const el = document.querySelector('[data-testid="cal-loading"]');
+        if (el) {
+          if (!w.__cat.on) w.__cat.on = n;
+          w.__cat.maxOpacity = Math.max(w.__cat.maxOpacity, Number(getComputedStyle(el).opacity));
+        }
+        if (!el && w.__cat.on && !w.__cat.off) w.__cat.off = n;
       };
       new MutationObserver(probe).observe(document.body, { childList: true, subtree: true });
+      setInterval(probe, 10);
     });
     await a.getByTestId('cal-next').click();
     await expect(a.getByTestId('cal-loading')).toHaveCount(0, { timeout: 8000 });
-    const { on, off, click } = await a.evaluate(() => (window as unknown as { __skel: { on: number; off: number; click: number } }).__skel);
-    expect(on, 'เห็น skeleton').toBeGreaterThan(0);
+    const { on, off, click, maxOpacity } = await a.evaluate(() => (window as unknown as { __cat: { on: number; off: number; click: number; maxOpacity: number } }).__cat);
+    expect(on, 'แมวอยู่ใน DOM ระหว่างโหลด').toBeGreaterThan(0);
     expect(click, 'จับเวลาคลิกได้').toBeGreaterThan(0);
-    // useMinSkeleton: skeleton อยู่ใน DOM ตั้งแต่เริ่มโหลด (since) และหายไม่ก่อน since + 150 (delay) + 250 (ขั้นต่ำ R15a) = 400 ms
-    // since เกิดหลังคลิกเสมอ → "คลิก → หาย" ≥ 400 ms แน่นอนเชิงตรรกะ (timer ไม่ยิงก่อนเวลา · MutationObserver รายงานหลังการลบจริง)
-    // ความช้าของ CI ทำให้ค่านี้ "มากขึ้น" เท่านั้น ไม่ทำให้น้อยลง · เดิมวัด "on → off" แต่ on มาจาก MutationObserver ที่ช้ากว่า since ได้
-    // (CI ได้ 379 ms, #64) จึงคลาดลง · ลบ 5 ms เผื่อ Date.now (ของแอป) กับ performance.now (ของเทสต์) คนละนาฬิกา/ความละเอียด
-    // ถ้า skeleton ค้างน้อยกว่าขั้นต่ำ (เช่น 250 → 100) off - click จะ ≈ 200-250 ms → ล้ม
-    expect(off - click, 'skeleton ค้างครบ 150 + 250 ms นับจากคลิก').toBeGreaterThanOrEqual(395);
-    await a.unroute((u) => /^\/api\/groups\/[^/]+\/calendar$/.test(u.pathname));
+    expect(maxOpacity, 'แมวโผล่จริง (ไม่ใช่แค่อยู่ใน DOM ที่ opacity 0)').toBeGreaterThan(0.5);
+    // useLoaderHold: since เกิดหลังคลิกเสมอ → แมวหายไม่ก่อน since + 200 (delay) + 200 (hold) = 400 ms → "คลิก → หาย" ≥ 400 ms แน่นอนเชิงตรรกะ
+    // ความช้าของ CI ทำให้ค่านี้ "มากขึ้น" เท่านั้น · ลบ 5 ms เผื่อ Date.now (ของแอป) กับ performance.now (ของเทสต์) คนละนาฬิกา
+    // ถ้า hold หายไป (แมวหายตอน ~300 ms) off - click ≈ 300 → ล้ม (ขั้นต่ำเท่าก่อนถอด skeleton: 150 + 250 = 400 ms)
+    expect(off - click, 'แมวค้างครบ 200 + 200 ms นับจากคลิก').toBeGreaterThanOrEqual(395);
+    expect(off - click, 'ไม่ค้างเกินเหตุ (hold ผิดปกติ)').toBeLessThan(2500);
+    await a.unroute(CAL_API);
   });
 
   test('R6E-10: ปุ่มส่งมีวงหมุน + aria-busy · กดซ้ำไม่ส่งซ้ำ · ความกว้างคงที่', async ({ newDevice, baseURL }) => {
@@ -210,14 +215,14 @@ test.describe('R6E-10 โหลดลื่น', () => {
       await route.continue();
     });
     await nav.getByRole('link', { name: T('nav.calendar'), exact: true }).click();
-    await expect(a.getByTestId('nav-progress')).toHaveAttribute('data-phase', 'active', { timeout: 900 });
-    const bar = await a.getByTestId('nav-progress').locator('.nav-progress-bar').evaluate((el) => {
-      const cs = getComputedStyle(el);
-      return { animation: cs.animationName, opacity: cs.opacity, w: el.getBoundingClientRect().width, vw: document.documentElement.clientWidth };
-    });
-    expect(bar.animation, 'แถบไม่เคลื่อนไหว').toBe('none');
-    expect(Number(bar.opacity), 'ยังเห็น (opacity 0.6)').toBeGreaterThan(0.5);
-    expect(bar.w, 'เต็มความกว้างนิ่ง').toBeGreaterThanOrEqual(bar.vw - 1);
+    const loader = a.getByTestId('page-loading');
+    // แมวยังโผล่หลังหน่วง (--dur = 0 จึงโผล่ทันทีที่ครบ 200 ms) แต่ "นิ่ง" — ไม่มี animation ที่หัว/ตัว/หาง
+    await expect(loader).toHaveCSS('opacity', '1', { timeout: 1400 });
+    const anims = await loader.evaluate((el) =>
+      ['.mm-cat > g', '.mm-cat > path:nth-of-type(1)', '.mm-cat > path:nth-of-type(2)'].map((q) => getComputedStyle(el.querySelector(q)!).animationName),
+    );
+    expect(anims, 'แมวนิ่ง ไม่มี animation').toEqual(['none', 'none', 'none']);
+    expect(await loader.locator('svg.mm-cat').boundingBox(), 'ยังเห็นแมว').not.toBeNull();
     await expect(a).toHaveURL(/\/calendar/, { timeout: 8000 });
     await a.unroute((u) => u.pathname === '/calendar');
 

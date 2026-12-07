@@ -2,14 +2,13 @@
 //  - โหลด GroupCtx (1 query) → authorize บรรทัดแรกของส่วนที่แตะข้อมูล · ไม่ใช่สมาชิก/กลุ่มไม่มี/ลบแล้ว → NOT_FOUND (404) เหมือนกันหมด
 //  - ตรวจช่วงวันที่ *หลัง* ผ่านด่านกลุ่ม (คนนอกได้ 404 แม้ส่งช่วงผิด — ไม่เป็น oracle ว่ากลุ่มมีจริง)
 //  - busy ของสมาชิกปัจจุบันของกลุ่มนี้เท่านั้น (JOIN group_member ของ gid นี้) ผ่าน serializer เดียว — ไม่มีมุมมองเจ้าของ แม้เป็นรายการของผู้ดูเอง
-//  - R6D (ADR 0009): รวมนัดที่สมาชิกตอบ "ไป" จากทุกกลุ่ม (loadMemberBusy) · นัดกลุ่มอื่น = ช่วงเวลาเท่านั้น
+//  - R6D (ADR 0009): รวมนัดที่สมาชิกตอบ "ไป" จากทุกกลุ่ม (loadMembersAndBusy) · นัดกลุ่มอื่น = ช่วงเวลาเท่านั้น
 //  - super admin ที่ไม่ใช่สมาชิก → audit `group.calendar.view` (ตามกติกาอ่านของ R2: auditRead)
 import { z } from 'zod';
 import { addDays, compareDates, isValidDate, spanDays, startOfDay } from '@/lib/calendar';
 import { normalizeGroupIcon, type GroupIconKey } from '@/lib/shared/group-icons';
 import type { GroupRole, GroupRow } from '@/lib/data/repos/group';
-import { listMembers } from '@/lib/data/repos/group-member';
-import { loadMemberBusy } from './member-busy';
+import { loadMembersAndBusy } from './member-busy';
 import { authorize } from '@/lib/rbac/can';
 import type { Actor, Allow, UserActor } from '@/lib/rbac/types';
 import { AppError } from '@/lib/shared/errors';
@@ -103,7 +102,7 @@ async function calendarFor(ctx: DataCtx, me: UserActor, allow: Allow, row: Group
   // ช่วง [from, to] รวมปลาย ตามวันท้องถิ่นของ *กลุ่ม* → epoch [เที่ยงคืนต้น from, เที่ยงคืนต้นวันหลัง to) — ตรงกับที่ UI วางรายการตาม tz กลุ่ม (L3)
   const fromMs = startOfDay(range.from, row.tz);
   const toMs = startOfDay(addDays(range.to, 1), row.tz);
-  const [members, { items, truncated }] = await Promise.all([listMembers(ctx.db, groupId), loadMemberBusy(ctx.db, groupId, row.tz, fromMs, toMs)]);
+  const { members, items, truncated } = await loadMembersAndBusy(ctx.db, groupId, row.tz, fromMs, toMs); // Perf/UX P1: สมาชิก + busy ใน batch เดียว ∥ going
   await auditRead(ctx.db, me, allow, { action: 'group.calendar.view', targetType: 'group', targetId: groupId, groupId, meta: { from: range.from, to: range.to } }, ctx.now);
 
   const dtos: CalendarMemberDto[] = members.map((m) => ({

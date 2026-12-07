@@ -431,7 +431,11 @@ export async function listSharedBusyInGroup(
   toMs: number,
   max: number,
 ): Promise<{ rows: SharedBusyRow[]; truncated: boolean }> {
-  const rows = await sharedBusyInGroupQuery(db, groupId, fromMs, toMs, max + 1);
+  return trimSharedBusy(await sharedBusyInGroupQuery(db, groupId, fromMs, toMs, max + 1), max);
+}
+
+/** ผลของ sharedBusyInGroupQuery(…, max + 1) → ไม่เกิน `max` แถว + truncated (Perf/UX P1: ใช้ร่วมกับทาง db.batch) */
+export function trimSharedBusy(rows: SharedBusyRow[], max: number): { rows: SharedBusyRow[]; truncated: boolean } {
   return rows.length > max ? { rows: rows.slice(0, max), truncated: true } : { rows, truncated: false };
 }
 
@@ -503,6 +507,18 @@ export async function listGoingBusyInGroup(
     goingBusyInGroupQuery(db, groupId, fromMs, toMs, max + 1, excludeAppointmentId),
     listGuestGoingBusyInGroup(db, groupId, fromMs, toMs, max + 1),
   ]);
+  return mergeGoingBusy(raw, guest, max);
+}
+
+/**
+ * รวมผลของ goingBusyInGroupQuery(…, max + 1) กับนัดแขก (listGuestGoingBusyInGroup / guestGoingBusyRowsOf ด้วย max + 1) ตามลำดับเดียวกัน → ไม่เกิน `max` + truncated
+ * (Perf/UX P1: ทางเดิมและทาง db.batch ใช้ตัวเดียวกัน — ผลเท่ากันทุกแถว)
+ */
+export function mergeGoingBusy(
+  raw: readonly { userId: string; startAt: number; endAt: number; sameGroup: number; appointmentId: string | null; title: string | null }[],
+  guest: readonly { userId: string; startAt: number; endAt: number }[],
+  max: number,
+): { rows: GoingBusyRow[]; truncated: boolean } {
   const merged: GoingBusyRow[] = [
     ...raw.map((r) => ({
       userId: r.userId,

@@ -5,7 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { Cat } from "@/components/brand";
 import { Icon } from "@/components/icons/Icon";
 import { Name } from "@/components/Name";
-import { useMinSkeleton } from "@/components/shell/useMinSkeleton";
+import { Loader } from "@/components/shell/Loader";
+import { useLoaderHold } from "@/components/shell/useLoaderHold";
 import { type CalendarLocale, type DateISO } from "@/lib/calendar";
 import { BUSY_ROUTINE_MAX_ACTIVE } from "@/lib/shared/limits";
 import { canSkip, skippedUpcoming } from "./skip-model";
@@ -39,7 +40,7 @@ export interface RoutineListProps {
 export function RoutineList({ state, today, onAdd, onRetry, onEdit, onDelete, onExtend, onSkip, restoreFocusId = null, onFocusRestored }: RoutineListProps) {
   const t = useTranslations();
   const locale = useLocale() as CalendarLocale;
-  const skel = useMinSkeleton(state.status === "loading");
+  const skel = useLoaderHold(state.status === "loading");
 
   return (
     <section className="rt-section" aria-labelledby="rt-mine-title" data-testid="routine-mine">
@@ -48,12 +49,7 @@ export function RoutineList({ state, today, onAdd, onRetry, onEdit, onDelete, on
         <p className="small muted">{t("busy.routine.mine.lead")}</p>
       </div>
       {state.status === "loading" || skel ? (
-        <div aria-busy="true" data-testid="routine-mine-loading">
-          <div className="skeleton cal-skel" />
-          <p className="loading-note" role="status">
-            {t("busy.routine.mine.loading")}
-          </p>
-        </div>
+        <Loader label={t("busy.routine.mine.loading")} testId="routine-mine-loading" />
       ) : state.status === "error" ? (
         <div data-testid="routine-mine-error">
           <div className="alert" role="alert">

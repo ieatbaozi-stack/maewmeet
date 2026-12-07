@@ -21,7 +21,7 @@ import { revokeActiveShareLinksCreatedBy } from '@/lib/data/repos/share-link';
 import { findUserById } from '@/lib/data/repos/user';
 import { constraintKind } from '@/lib/data/repos/errors';
 import { addDaysAt } from '@/lib/calendar';
-import { authorize } from '@/lib/rbac/can';
+import { authorize, can } from '@/lib/rbac/can';
 import { isPolicyError } from '@/lib/rbac/errors';
 import type { Actor, Allow, GroupCtx } from '@/lib/rbac/types';
 import { AppError } from '@/lib/shared/errors';
@@ -47,7 +47,7 @@ import { groupRowOf, loadGroupCtx, type LoadedGroupCtx } from '../policy-context
 import { toGroupDetail, toGroupSummary, toMyAppearance, type GroupDetailDto, type GroupSummaryDto, type MyAppearanceDto } from '../serializers/groups';
 import { inTx } from '../tx';
 import { asUser, audit, auditRead } from './group-common';
-import { listGroupAppointmentsIn, type AppointmentListDto, type ListAppointmentsQuery } from './appointments';
+import { beginGroupAppointmentsIn, listGroupAppointmentsIn, type AppointmentListDto, type ListAppointmentsQuery } from './appointments';
 
 // ───────── input schemas (zod ที่ route · กติกาละเอียดอยู่ที่ service) ─────────
 const gidField = z.uuid();
@@ -156,10 +156,22 @@ export async function getGroup(actor: Actor, groupId: string, ctx: DataCtx): Pro
 export async function getGroupPage(actor: Actor, groupId: string, query: ListAppointmentsQuery, ctx: DataCtx): Promise<{ group: GroupDetailDto; upcoming: AppointmentListDto | null }> {
   const loaded = await loadGroupCtx(ctx.db, actor, groupId);
   const allow = authorize(actor, 'group.view', groupRes(loaded));
+  // Perf/UX P2: แถวนัดเริ่มพร้อมคิวรีสมาชิก (−1 round trip) — *หลัง* ด่าน group.view และ beginGroupAppointmentsIn ยัง authorize appointment.view เองก่อนอ่าน
+  // เฉพาะเมื่อไม่มีผลข้างเคียง: สิทธิ์ appointment.view ของผู้ดูไม่ต้อง audit (สมาชิก) — SA นอกกลุ่ม (audit การอ่าน) ใช้ลำดับเดิมทุกขั้น ไม่เกิด audit เกินในกลุ่มคนเดียว
+  // กลุ่มคนเดียว → แถวที่อ่านมาถูกทิ้ง (ไม่ส่งออก ไม่ log) · ล้มด้วยเหตุใดก็ตาม → upcoming null เหมือนเดิม
+  const early = canStartEarly(actor, loaded) ? beginGroupAppointmentsIn(actor, loaded, query, ctx).then((finish) => ({ finish }), () => null) : null;
   const group = await groupDetailAfterAuth(actor, allow, loaded, ctx);
   if (group.memberCount <= 1) return { group, upcoming: null };
-  const upcoming = await listGroupAppointmentsIn(actor, loaded, query, ctx).catch(() => null);
+  if (early === null) return { group, upcoming: await listGroupAppointmentsIn(actor, loaded, query, ctx).catch(() => null) };
+  const started = await early;
+  const upcoming = started === null ? null : await started.finish().catch(() => null);
   return { group, upcoming };
+}
+
+/** รายการนัดเริ่มก่อนรู้จำนวนสมาชิกได้ไหม: appointment.view ผ่านโดยไม่ต้อง audit การอ่าน (policy กลาง can() — ไม่ตัดสิน role เอง) */
+function canStartEarly(actor: Actor, loaded: LoadedGroupCtx): boolean {
+  const d = can(actor, 'appointment.view', groupRes(loaded));
+  return d.allow && !d.auditAsSuperAdmin;
 }
 
 /** รายละเอียดกลุ่ม — เรียกหลัง authorize('group.view') ของผู้เรียกเท่านั้น */

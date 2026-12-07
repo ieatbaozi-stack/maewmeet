@@ -8,6 +8,7 @@ import { configuredAppOrigin, getEnv } from "@/lib/shared/env";
 import { memberAppearance } from "@/lib/shared/member-color";
 import { GuestAppointmentView } from "@/components/share/GuestAppointmentView";
 import { loadAppointmentView } from "../_lib/load";
+import AppointmentGone from "./not-found";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   // ชื่อนัดเป็นข้อมูลของสมาชิก: ไม่ล็อกอิน/ต้องเปลี่ยน PIN → title เริ่มต้น (หน้าเองจะ redirect)
@@ -15,7 +16,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   if (!user || user.mustChangePin) return {};
   const { id } = await params;
   try {
-    return { title: (await loadAppointmentView(id)).appointment.title };
+    const view = await loadAppointmentView(id);
+    return view ? { title: view.appointment.title } : { robots: { index: false, follow: false } }; // not-found: noindex เหมือน notFound() · ไม่มีชื่อนัด
   } catch {
     return {}; // 404/ผิดพลาดอื่น: ให้ตัวหน้าตัดสินเอง
   }
@@ -35,13 +37,16 @@ async function appOrigin(): Promise<string> {
 export default async function AppointmentPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
   const { id } = await params;
-  const view = await loadAppointmentView(id);
+  // P2: origin ของแอปไม่ขึ้นต่อข้อมูลนัด (ไม่ใช่ข้อมูลลับ) → คู่ขนานกับการโหลดนัด · สิทธิ์ตัดสินที่ loadAppointmentView เหมือนเดิม
+  const [view, origin] = await Promise.all([loadAppointmentView(id), appOrigin()]);
+  // นัดไม่มี/ไม่ใช่สมาชิก/id เพี้ยน → หน้า "นัดนี้ไม่อยู่แล้ว" ตัวเดิม · เรนเดอร์เองแทน notFound() (โยนใต้ loading.tsx ทำ Suspense boundary ล้ม → React #419 เป็นระยะ · ดู groups/_lib/load.ts)
+  if (view === null) return <AppointmentGone />;
   if (view.viewerKind === "guest") {
     // R18 §S4: แขก — มุมมองแขก (ไม่มีลิงก์กลุ่ม/รายชื่อ/แก้ไข) · ข้อมูลที่แขกไม่ควรเห็นไม่ได้ถูกส่งมา
     return (
       <>
         <Aurora intensity="soft" />
-        <GuestAppointmentView initial={view.appointment} nowMs={clock.now()} appOrigin={await appOrigin()} />
+        <GuestAppointmentView initial={view.appointment} nowMs={clock.now()} appOrigin={origin} />
       </>
     );
   }
@@ -53,7 +58,7 @@ export default async function AppointmentPage({ params }: { params: Promise<{ id
         initial={appointment}
         me={{ userId: user.id, displayName: user.displayName, ...(appointment.myAppearance ?? memberAppearance(appointment.groupId, user.id)) }}
         nowMs={clock.now()}
-        appOrigin={await appOrigin()}
+        appOrigin={origin}
       />
     </>
   );

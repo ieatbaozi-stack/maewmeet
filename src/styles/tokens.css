@@ -190,16 +190,22 @@
   --dur-slow: 220ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  /* ---------- E12 (R6E): สัญญาณโหลด · อ้างสีเดิม จึงตามธีมสว่าง/มืดเอง ---------- */
-  --progress-fill: var(--accent);       /* แถบนำทางด้านบน · กราฟิก ≥ 3:1 (contrast.mjs) */
-  --progress-track: var(--accent-soft);
-  --progress-h: 3px;
+  /* ---------- E12 (R6E): วงหมุนในปุ่ม (progress/skeleton เลิกใช้แล้ว → แมวโหลดด้านล่าง) · อ้างสีเดิม จึงตามธีมสว่าง/มืดเอง ---------- */
   --spinner-arc: var(--accent);         /* ในปุ่มพื้น accent ใช้ currentColor แทน */
   --spinner-track: var(--line);
   --spinner-size: 16px;
   --spinner-size-lg: 24px;
-  --skeleton: var(--surface-2);
-  --loading-delay: 150ms;               /* หน่วงก่อนแสดง กันกะพริบ · reduced-motion ไม่ต้องเป็น 0 */
+
+  /* ---------- Perf/UX L1: แมวโหลด (สเปก docs/design/PERF_UX_LOADER.md) · สีมาจาก --cat-* จึงตามธีมเอง ---------- */
+  --loader-loop: 1000ms;                /* 1 รอบดุ๊กดิ๊ก (กรอบ 0.8–1.2 s) */
+  --loader-delay: 200ms;                /* กันแวบ: แมวไม่โผล่ถ้าโหลดเสร็จเร็วกว่านี้ */
+  --loader-hold: 200ms;                 /* ค้างขั้นต่ำเมื่อโผล่แล้ว (JS ฝั่ง client เป็นผู้ใช้ค่านี้) */
+  --loader-hop: 2.5px;                  /* ระยะยกหัว (หน่วย user unit ใน viewBox 120) */
+  --loader-tilt: 4deg;                  /* องศาเอียงหัว */
+  --loader-wag: 10deg;                  /* องศาแกว่งหาง */
+  --loader-head-origin: 60px 64px;      /* จุดหมุนหัวแมว (user unit ใน viewBox 120) */
+  --loader-tail-origin: 82px 100px;     /* จุดหมุนหาง (user unit ใน viewBox 120) */
+  --page-in-rise: 6px;                  /* ระยะเลื่อนขึ้นตอนหน้าเข้า (page-in) */
 }
 
 /* ภาษาอังกฤษ: ไม่มีวรรณยุกต์ซ้อน ใช้ line-height แน่นขึ้นเล็กน้อย */

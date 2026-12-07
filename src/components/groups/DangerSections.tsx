@@ -26,7 +26,7 @@ export function TransferSection({ groupId, candidates, notify }: Omit<SectionPro
   const target = candidates.find((m) => m.userId === picked) ?? candidates[0];
 
   async function confirm() {
-    if (!target) return;
+    if (!target || busy) return; // F2: กันกดซ้ำระหว่างรอ
     setBusy(true);
     setError(null);
     const res = await callApi(`/api/groups/${groupId}/transfer-admin`, { body: { toUserId: target.userId } });
@@ -84,6 +84,7 @@ export function LeaveSection({ groupId, groupName, isAdmin }: { groupId: string;
   const [error, setError] = useState<string | null>(null);
 
   async function confirm() {
+    if (busy) return; // F2: กันกดซ้ำระหว่างรอ
     setBusy(true);
     setError(null);
     const res = await callApi(`/api/groups/${groupId}/leave`);
@@ -133,6 +134,7 @@ export function DeleteSection({ groupId, groupName }: { groupId: string; groupNa
   const typeRef = useRef<HTMLInputElement>(null);
 
   async function confirm() {
+    if (busy) return; // F2: กันกดซ้ำระหว่างรอ
     setBusy(true);
     setError(null);
     const res = await callApi(`/api/groups/${groupId}`, { method: "DELETE" });

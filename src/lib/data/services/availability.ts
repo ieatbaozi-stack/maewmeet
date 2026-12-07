@@ -3,7 +3,7 @@
 //  - ตรวจช่วงวันที่หลังผ่านด่านกลุ่ม (parseDateRange ตัวเดียวกับปฏิทิน: ≤ 62 วัน · VALIDATION fields.from/to)
 //  - สมาชิกที่นับ = สมาชิกปัจจุบันของกลุ่ม ณ ตอนเรียก (ไม่ cache) · super admin ที่ไม่ใช่สมาชิกไม่ถูกนับ แต่ audit การอ่าน
 //  - busy: คิวรีฝั่งแชร์ตัวเดียวกับปฏิทิน (ไม่ SELECT note · title ซ่อนตัดใน SQL) · busy ส่งครั้งเดียวที่ระดับบนผ่าน serializer เดียว (toBusyForViewers) · days[].blockers อ้างด้วย id (M1/M3 R4A)
-//  - R6D (ADR 0009): busy รวมนัดที่สมาชิกตอบ "ไป" จากทุกกลุ่ม (loadMemberBusy) · นัดกลุ่มอื่น = ช่วงเวลาเท่านั้น
+//  - R6D (ADR 0009): busy รวมนัดที่สมาชิกตอบ "ไป" จากทุกกลุ่ม (loadMembersAndBusy) · นัดกลุ่มอื่น = ช่วงเวลาเท่านั้น
 //  - รูปร่าง: busy[] ครั้งเดียว (เรียง startAt,endAt,kind,id) · days[].blockers = [{userId, itemIdx}] ดัชนีเข้า busy[]
 import { z } from 'zod';
 import {
@@ -15,7 +15,6 @@ import {
   type FreeSegment,
 } from '@/lib/calendar';
 import type { GroupRow } from '@/lib/data/repos/group';
-import { listMembers } from '@/lib/data/repos/group-member';
 import { authorize } from '@/lib/rbac/can';
 import type { Actor, Allow, UserActor } from '@/lib/rbac/types';
 import { AppError } from '@/lib/shared/errors';
@@ -25,7 +24,7 @@ import { sanitizeDisplayText } from '@/lib/shared/name-rules';
 import type { DataCtx } from '../context';
 import { groupRowOf, loadGroupCtx } from '../policy-context';
 import type { AvailabilityBusyView, BlockerRef } from '../serializers/busy';
-import { loadMemberBusy, type MemberBusyItem } from './member-busy';
+import { loadMembersAndBusy, type MemberBusyItem } from './member-busy';
 import { asUser, auditRead } from './group-common';
 import { normalizeGroupIcon } from '@/lib/shared/group-icons';
 import { parseDateRange, type CalendarGroupInfo } from './calendar';
@@ -122,7 +121,7 @@ async function availabilityFor(ctx: DataCtx, me: UserActor, allow: Allow, row: G
   const range = parseDateRange(query.from!, query.to!);
   const groupId = row.id;
   const { fromMs, toMs } = availabilityFetchRange(range, row);
-  const [memberRows, { items, truncated }] = await Promise.all([listMembers(ctx.db, groupId), loadMemberBusy(ctx.db, groupId, row.tz, fromMs, toMs, undefined, FREE_TIME_MAX_ITEMS)]);
+  const { members: memberRows, items, truncated } = await loadMembersAndBusy(ctx.db, groupId, row.tz, fromMs, toMs, undefined, FREE_TIME_MAX_ITEMS); // Perf/UX P1: สมาชิก + busy ใน batch เดียว ∥ going
   const members: AvailabilityMemberDto[] = memberRows.map((m) => ({
     userId: m.userId,
     displayName: sanitizeDisplayText(m.displayName),
@@ -143,7 +142,7 @@ async function availabilityFor(ctx: DataCtx, me: UserActor, allow: Allow, row: G
   const free = commonFreeTime(win, memberIds, mergeBusyForFreeTime(items.map((i) => i.input)), range.from, range.to);
 
   // blockers = ทุกสมาชิกที่มี busy ตัดกับหน้าต่างของวัน (all-day ครอบวันนั้น หรือ timed ทับหน้าต่าง) — lib ให้เฉพาะคนที่นับว่าไม่ว่าง
-  const sortedRows = items.filter((r) => r.input.allDay || r.input.endAt > r.input.startAt); // loadMemberBusy เรียงแล้ว (compareBusyViews)
+  const sortedRows = items.filter((r) => r.input.allDay || r.input.endAt > r.input.startAt); // loadMembersAndBusy เรียงแล้ว (compareBusyViews)
   const indexOf = new Map<string, number>(sortedRows.map((r, i) => [r.key, i])); // ดัชนีชั่วคราวในแถวที่เรียงแล้ว (ก่อนบีบเหลือเฉพาะที่ถูกอ้าง)
   const byMember = new Map<string, MemberBusyItem[]>(memberIds.map((id) => [id, []]));
   for (const r of sortedRows) byMember.get(r.input.userId)?.push(r);

@@ -78,7 +78,7 @@ export function MonthGrid({ model, monthTitle, members, busyByDate, selected, lo
             if (loading) {
               return (
                 <div className="cal-gc" role="gridcell" key={c.date}>
-                  <span className="cal-cell is-skeleton" aria-hidden="true" />
+                  <span className="cal-cell is-pending" aria-hidden="true" />
                 </div>
               );
             }

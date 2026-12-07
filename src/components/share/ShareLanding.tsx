@@ -15,7 +15,6 @@ import { placeView, longDateLabel, timeRange } from "@/components/home/model";
 import { MapAppLinks, OpenInMaps } from "@/components/places/MapAppLinks";
 import { mapOpenLink } from "@/components/places/map-model";
 import { BusyButton } from "@/components/shell/BusyButton";
-import { signalNavStart } from "@/components/shell/nav-start";
 import type { CalendarLocale } from "@/lib/calendar";
 import type { SharePreviewDto } from "@/lib/data/serializers/share";
 import { ShareStatus, type ShareStatusKind } from "./ShareStatus";
@@ -51,7 +50,6 @@ export function ShareLanding({ token, preview, signedIn }: { token: string; prev
     if (res.ok) {
       if (res.data.joined) setFlash({ key: "shareLanding.added", values: {} });
       const dest = `/appointments/${encodeURIComponent(res.data.appointmentId)}`;
-      signalNavStart(dest);
       router.replace(dest);
       router.refresh();
       return; // ค้างสถานะ busy จนกว่าหน้าจะเปลี่ยน

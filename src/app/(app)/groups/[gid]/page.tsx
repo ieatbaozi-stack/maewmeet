@@ -14,6 +14,7 @@ import { Icon } from "@/components/icons/Icon";
 import { Name } from "@/components/Name";
 import { RememberGroup } from "@/components/calendar/RememberGroup";
 import { CreateAppointmentButton } from "@/components/appointments/CreateAppointmentButton";
+import NotFound from "@/app/not-found";
 import { loadGroupPage } from "../_lib/load";
 
 export async function generateMetadata({ params }: { params: Promise<{ gid: string }> }): Promise<Metadata> {
@@ -22,7 +23,8 @@ export async function generateMetadata({ params }: { params: Promise<{ gid: stri
   if (!user || user.mustChangePin) return {};
   const { gid } = await params;
   try {
-    return { title: (await loadGroupPage(gid)).group.name };
+    const page = await loadGroupPage(gid);
+    return page ? { title: page.group.name } : { robots: { index: false, follow: false } }; // not-found: noindex เหมือน notFound() · ไม่มีชื่อกลุ่ม
   } catch {
     return {}; // 404/ผิดพลาดอื่น: ให้ตัวหน้าตัดสินเอง (notFound / error boundary) — metadata ไม่ทำให้ request ล้ม
   }
@@ -33,10 +35,13 @@ export default async function GroupPage({ params }: { params: Promise<{ gid: str
   const user = await requireUser();
   const { gid } = await params;
   // R15b §3: กลุ่ม + นัดที่กำลังจะถึงผ่านด่านกลุ่มครั้งเดียว (กลุ่มคนเดียว/โหลดนัดไม่ได้ → upcoming = null การ์ดแสดงข้อความ 0)
-  const { group, upcoming } = await loadGroupPage(gid);
-  const t = await getTranslations();
+  // P2: ตรวจสิทธิ์ (requireUser + ด่านกลุ่มใน loadGroupPage) ยังเป็นตัวตัดสิน · ข้อความ/คุกกี้ไม่ขึ้นต่อข้อมูลกลุ่ม → คู่ขนาน
+  const [loaded, t, jar] = await Promise.all([loadGroupPage(gid), getTranslations(), cookies()]);
+  // คนนอกกลุ่ม/ไม่มีกลุ่ม/id เพี้ยน/กลุ่มที่ลบแล้ว → หน้า not-found เนื้อหาเดียวกันทุกกรณี (ไม่ยืนยันว่ากลุ่มมีอยู่ · ดู groups/_lib/load.ts)
+  if (loaded === null) return <NotFound />;
+  const { group, upcoming } = loaded;
   // คุกกี้ mm_group เป็น HttpOnly → อ่านได้เฉพาะฝั่งเซิร์ฟเวอร์ · ยิง PUT เฉพาะเมื่อค่าต่างจากกลุ่มนี้ (security R6D L2 · ADR 0009 §5)
-  const remembered = parseCurrentGroupCookie((await cookies()).get(CURRENT_GROUP_COOKIE)?.value);
+  const remembered = parseCurrentGroupCookie(jar.get(CURRENT_GROUP_COOKIE)?.value);
   const solo = group.memberCount <= 1;
   // จำนวนนัดที่กำลังจะถึง (ไม่นับที่ยกเลิก) สำหรับการ์ดนัดของกลุ่ม
   const upcomingCount = upcoming ? upcoming.appointments.filter((a) => a.status !== "cancelled").length : 0;

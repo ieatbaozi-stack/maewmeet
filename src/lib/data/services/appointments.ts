@@ -15,12 +15,13 @@ import {
   cancelAppointmentGuarded,
   countActiveFutureAppointments,
   countCreatedLastDay,
-  currentMemberNames,
+  currentMemberNamesQuery,
   findAppointmentById,
   findCurrentRsvpResponse,
-  groupNamesAndMemberCounts,
+  groupNameCountsOf,
+  groupNamesAndMemberCountsQuery,
   insertAppointmentIfUnderCap,
-  listCurrentRsvps,
+  currentRsvpsQuery,
   listGroupAppointmentRows,
   listMembersWithRsvps,
   listMyUpcomingAppointmentRows,
@@ -63,6 +64,7 @@ import {
 import { parseMapUrl } from '@/lib/shared/location-parse';
 import { memberAppearance } from '@/lib/shared/member-color';
 import { checkVisibleName, hasForbiddenChars, sanitizeDisplayText } from '@/lib/shared/name-rules';
+import { readBatch } from '../batch';
 import type { DataCtx } from '../context';
 import { calendarLinkLabels, localeFromCookie, resolveCalendarLocale } from '../calendar-labels';
 import { notify } from '../notifications/notify';
@@ -81,7 +83,7 @@ import {
 } from '../serializers/appointments';
 import { toGuestListItemDto, type GuestAppointmentDto } from '../serializers/share';
 import { guestDetailDto, memberShareExtras } from './share-views';
-import { loadMemberBusy, type MemberBusyItem } from './member-busy';
+import { loadMembersAndBusy, type MemberBusyItem } from './member-busy';
 import { inTx, serialized } from '../tx';
 import { asUser, audit, auditRead } from './group-common';
 import { AVAILABILITY_FETCH_MARGIN_MS } from './availability';
@@ -307,6 +309,7 @@ async function listConflictFlags(db: Reader, viewerId: string, rows: Appointment
 /**
  * DTO รายการ (หลายกลุ่มได้) — จำนวน RSVP + ของฉัน · ไม่มีรายชื่อ · myConflict ของผู้ขอ
  * R7 B-4: ชื่อกลุ่ม+จำนวนสมาชิก (query เดียว) ∥ ชื่อคน ∥ rsvps ∥ คำมั่นของฉัน — ทุก query หลังได้แถวนัดเริ่มพร้อมกัน (1 wave)
+ * Perf/UX P1: สามตัวแรกรวมเป็น db.batch เดียว (1 round trip) — ผลแปลงด้วยฟังก์ชันเดิม
  */
 async function toListDtos(db: Reader, viewerId: string, now: number, listed: readonly ListedAppointment[]): Promise<AppointmentDto[]> {
   if (listed.length === 0) return [];
@@ -314,12 +317,12 @@ async function toListDtos(db: Reader, viewerId: string, now: number, listed: rea
   const goingIds = new Set(listed.filter((l) => l.viewerGoing).map((l) => l.row.id));
   const groupIds = [...new Set(rows.map((r) => r.groupId))];
   const people = [...new Set(rows.flatMap((r) => [r.createdBy, ...(r.cancelledBy ? [r.cancelledBy] : [])]))];
-  const [info, members, rsvps, conflicts] = await Promise.all([
-    groupNamesAndMemberCounts(db, groupIds),
-    currentMemberNames(db, groupIds, people),
-    listCurrentRsvps(db, rows.map((r) => r.id)),
+  // Perf/UX P1: ชื่อกลุ่ม/จำนวน + ชื่อคน + คำตอบ (ทั้งสามไม่ว่างเมื่อมีแถว) ใน db.batch เดียว ∥ คำมั่นของฉัน (UNION ALL แยก — r6d-query-count นับผ่าน execute)
+  const [[infoRows, members, rsvps], conflicts] = await Promise.all([
+    readBatch(db, [groupNamesAndMemberCountsQuery(db, groupIds), currentMemberNamesQuery(db, groupIds, people), currentRsvpsQuery(db, rows.map((r) => r.id))] as const),
     listConflictFlags(db, viewerId, rows, goingIds),
   ]);
+  const info = groupNameCountsOf(infoRows);
   const byGroup = new Map<string, Map<string, MemberLook>>();
   for (const m of members) {
     const g = byGroup.get(m.groupId) ?? new Map<string, MemberLook>();
@@ -402,10 +405,8 @@ async function toDetailDto(
  * busy หรือ going ถูกตัดที่ FREE_TIME_MAX_ITEMS (R14 B11 — ทางคำนวณ) → status 'unknown' (ห้ามสรุปว่าไม่มีใครติด)
  */
 async function computeOverlap(db: Reader, groupId: string, tz: string, startAt: number, endAt: number, excludeAppointmentId?: string): Promise<OverlapDto> {
-  const [members, { items, truncated }] = await Promise.all([
-    listMembers(db, groupId),
-    loadMemberBusy(db, groupId, tz, startAt - AVAILABILITY_FETCH_MARGIN_MS, endAt + AVAILABILITY_FETCH_MARGIN_MS, excludeAppointmentId, FREE_TIME_MAX_ITEMS),
-  ]);
+  // Perf/UX P1: สมาชิก + busy ใน batch เดียว ∥ going (เดิม 4 คิวรีขนาน)
+  const { members, items, truncated } = await loadMembersAndBusy(db, groupId, tz, startAt - AVAILABILITY_FETCH_MARGIN_MS, endAt + AVAILABILITY_FETCH_MARGIN_MS, excludeAppointmentId, FREE_TIME_MAX_ITEMS);
   const byKey = new Map<string, MemberBusyItem>(items.map((i) => [i.key, i]));
   const order = new Map<string, number>(items.map((i, n) => [i.key, n])); // items เรียงตาม compareBusyViews แล้ว
   const hits = membersBlockedDuring(startAt, endAt, tz, members.map((m) => m.userId), items.map((i) => i.input));
@@ -582,8 +583,22 @@ export async function listGroupAppointmentsIn(actor: Actor, group: LoadedGroupCt
   return groupAppointmentsAfterAuth(actor, allow, group.id, query, ctx);
 }
 
+/**
+ * Perf/UX P2: listGroupAppointmentsIn แบบสองช่วง — ช่วงแรก (authorize appointment.view → ตรวจ query → แถวนัด → audit SA) แล้วคืนตัวจบ (ชื่อ/จำนวน/คำตอบ/ชน)
+ * ให้ getGroupPage เริ่มแถวนัดพร้อมคิวรีสมาชิก แล้วค่อยตัดสินว่าจะจบรายการไหม (กลุ่มคนเดียว = ไม่ใช้) · `(await begin(…))()` = listGroupAppointmentsIn ทุกไบต์
+ * ใช้เฉพาะใน service (getGroupPage): group ต้องเป็นด่านกลุ่มของ actor คนเดียวกันใน request นี้ (เหมือน listGroupAppointmentsIn)
+ */
+export async function beginGroupAppointmentsIn(actor: Actor, group: LoadedGroupCtx, query: ListAppointmentsQuery, ctx: DataCtx): Promise<() => Promise<AppointmentListDto>> {
+  const allow = authorize(actor, 'appointment.view', groupRes(group));
+  return beginGroupAppointmentsAfterAuth(actor, allow, group.id, query, ctx);
+}
+
 /** ตัวรายการนัดของกลุ่ม — เรียกหลัง authorize('appointment.view') ของผู้เรียกเท่านั้น */
 async function groupAppointmentsAfterAuth(actor: Actor, allow: Allow, groupId: string, query: ListAppointmentsQuery, ctx: DataCtx): Promise<AppointmentListDto> {
+  return (await beginGroupAppointmentsAfterAuth(actor, allow, groupId, query, ctx))();
+}
+
+async function beginGroupAppointmentsAfterAuth(actor: Actor, allow: Allow, groupId: string, query: ListAppointmentsQuery, ctx: DataCtx): Promise<() => Promise<AppointmentListDto>> {
   const me = asUser(actor);
   const { db, now } = ctx;
   const scope = query.scope ?? 'upcoming';
@@ -593,10 +608,10 @@ async function groupAppointmentsAfterAuth(actor: Actor, allow: Allow, groupId: s
   const rows = await listGroupAppointmentRows(db, groupId, { scope: scope as AppointmentScope, now, limit: limit + 1, cursor, viewerId: me.id });
   const page = rows.slice(0, limit);
   await auditRead(db, me, allow, { action: 'appointment.view', targetType: 'group', targetId: groupId, groupId, meta: { scope } }, now);
-  return {
+  return async () => ({
     appointments: await toListDtos(db, me.id, now, page),
     nextCursor: rows.length > limit ? encodeCursor(page[page.length - 1]!.row) : null,
-  };
+  });
 }
 
 export async function getAppointment(actor: Actor, id: string, ctx: DataCtx): Promise<{ appointment: AppointmentDetailDto }> {

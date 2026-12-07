@@ -302,18 +302,30 @@ export type GroupNameCount = { name: string; icon: string | null; memberCount: n
  */
 export async function groupNamesAndMemberCounts(db: DbOrTx, groupIds: string[]): Promise<Map<string, GroupNameCount>> {
   if (groupIds.length === 0) return new Map();
-  const rows = await db
+  return groupNameCountsOf(await groupNamesAndMemberCountsQuery(db, groupIds));
+}
+
+/** Perf/UX P1: คิวรีของ groupNamesAndMemberCounts แบบยังไม่รัน (ใส่ใน db.batch ได้) — groupIds ต้องไม่ว่าง · แปลงผลด้วย groupNameCountsOf */
+export function groupNamesAndMemberCountsQuery(db: DbOrTx, groupIds: string[]) {
+  return db
     .select({ id: groups.id, name: groups.name, icon: groups.icon, n: sql<number>`(SELECT count(*) FROM group_member gm WHERE gm.group_id = groups.id)` })
     .from(groups)
     .where(inArray(groups.id, groupIds));
-  return new Map(rows.map((r) => [r.id, { name: r.name, icon: r.icon, memberCount: Number(r.n) }]));
 }
+
+export const groupNameCountsOf = (rows: readonly { id: string; name: string; icon: string | null; n: number }[]): Map<string, GroupNameCount> =>
+  new Map(rows.map((r) => [r.id, { name: r.name, icon: r.icon, memberCount: Number(r.n) }]));
 
 export type MemberName = { groupId: string; userId: string; displayName: string; colorSlot: number | null; shapeSlot: number | null };
 
 /** สมาชิกปัจจุบันของกลุ่มที่ระบุ (กรองคู่ group/user ที่ผู้เรียก) — ใช้หาชื่อผู้สร้าง/ผู้ยกเลิกที่ "ยังอยู่ในกลุ่ม" */
 export async function currentMemberNames(db: DbOrTx, groupIds: string[], userIds: string[]): Promise<MemberName[]> {
   if (groupIds.length === 0 || userIds.length === 0) return [];
+  return currentMemberNamesQuery(db, groupIds, userIds);
+}
+
+/** Perf/UX P1: คิวรีของ currentMemberNames แบบยังไม่รัน (ใส่ใน db.batch ได้) — groupIds/userIds ต้องไม่ว่าง */
+export function currentMemberNamesQuery(db: DbOrTx, groupIds: string[], userIds: string[]) {
   return db
     .select({ groupId: groupMember.groupId, userId: groupMember.userId, displayName: user.displayName, colorSlot: groupMember.colorSlot, shapeSlot: groupMember.shapeSlot })
     .from(groupMember)
@@ -328,6 +340,11 @@ export type RsvpRow = { appointmentId: string; userId: string; response: RsvpRes
 /** คำตอบของ "สมาชิกปัจจุบัน" ของกลุ่มที่นัดสังกัดเท่านั้น (คนที่ออก/ถูกลบไม่นับ ไม่แสดง · คำตอบก่อน joined_at ปัจจุบันไม่นับ) — counts/members/mine/home ทุกที่มาจากฟังก์ชันนี้ */
 export async function listCurrentRsvps(db: DbOrTx, appointmentIds: string[]): Promise<RsvpRow[]> {
   if (appointmentIds.length === 0) return [];
+  return currentRsvpsQuery(db, appointmentIds);
+}
+
+/** Perf/UX P1: คิวรีของ listCurrentRsvps แบบยังไม่รัน (ใส่ใน db.batch ได้) — appointmentIds ต้องไม่ว่าง */
+export function currentRsvpsQuery(db: DbOrTx, appointmentIds: string[]) {
   return db
     .select({
       appointmentId: appointmentRsvp.appointmentId,

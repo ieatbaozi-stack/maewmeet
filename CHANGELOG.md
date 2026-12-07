@@ -7,11 +7,22 @@
 
 ## [Unreleased]
 
-### Security
-- ขยับ `ws` เป็น 8.23.1 (Dependabot #9 · high · runtime ผ่าน `@libsql/client`) และ override `minimatch` ของ lint เป็น 11.0.10 (Dependabot #7, #8 · dev เท่านั้น)
+### Added
+- **หน้าโหลดเป็นแมวดุ๊กดิ๊กแทน skeleton/แถบ progress (Perf/UX · ไม่มี migration · เสนอรุ่น v1.3.0):** ตัวโหลดทำด้วย SVG + CSS จากแมวของแบรนด์ (ไม่มี GIF/วิดีโอ/ไลบรารีใหม่ · ผ่าน CSP เดิม) ทั้งขนาดกลางจอและขนาดเล็กสำหรับโหลดเฉพาะส่วน · สีตามธีมสว่าง/มืด · `prefers-reduced-motion` แมวนิ่ง · ลบ `NavProgress`/`SkeletonHold`
+- สลับหน้าด้วย CSS ล้วนทุกเบราว์เซอร์ (เลิกใช้ `<ViewTransition>` เพราะทำให้สลับหน้าช้าลง ~400 ms และเกิด pageerror): หน้าใหม่ fade-in (opacity + ยก 6px ~220 ms) โดยไม่บล็อกการแสดงเนื้อหา · ระหว่างรอหลังกดแท็บ เนื้อหาเดิมจางเหลือ 0.55 · TabBar ไม่จาง · แมวโหลดค้างขั้นต่ำ 200 ms หลังโผล่ (delay 200 + hold 200) · reduced-motion ไม่มีแอนิเมชัน · sheet/dialog เปิด-ปิดแบบ fade + slide
+- research Web Push (ยังไม่มีฟีเจอร์ ไม่มีโค้ด): `docs/research/WEB_PUSH.md` และร่าง ADR 0018 (Proposed) ใน `docs/research/` รอ boss ตัดสิน
 
 ### Changed
+- ลดจำนวน round-trip ฐานข้อมูล: หน้า (app) และหน้า calendar/layout คู่ขนานงานที่ไม่ขึ้นต่อกัน, รวม query อิสระเป็น batch (`src/lib/data/batch.ts`) ใน repo/service ของ appointment, busy, group-member, notification, availability · ข้อมูลที่ API ตอบเหมือนเดิมทุกไบต์ (มีเทสต์ golden) · สิทธิ์ตรวจก่อนข้อมูลเหมือนเดิม · ตัวเลขก่อน/หลังวัดใน `docs/reports/perf-ux-baseline.md`
+- กันกดซ้ำปุ่มที่ส่งคำขอ (ปุ่มปิดระหว่างรอ)
+- ออกจากระบบ/ออกจากทุกเครื่องนำทางแบบเต็มหน้า (`window.location.replace("/login")`) เพื่อล้าง router cache และหน่วยความจำฝั่ง client — กด Back แล้วไม่เห็นข้อมูลคนเดิม
 - Dependabot ดูแลตัวเอง: เปิด PR เฉพาะ security updates (รวมกลุ่มต่อ ecosystem · `npm` + `github-actions`) และ workflow `dependabot-auto-merge` เปิด auto-merge เฉพาะ patch/minor เมื่อ required checks ผ่านครบ · major ไม่ merge เอง · แทนนโยบายปิด Dependabot ถาวรเดิม (ดู `docs/OPERATIONS.md`)
+
+### Fixed
+- หน้ากลุ่มและหน้านัดแสดงหน้า "ไม่พบ" เองแทนการโยน `notFound()` ใต้ `loading.tsx` — แก้ page error เป็นพักๆ (React #419) ที่เจอบนหน้ากลุ่มหลังโอน/ถอดแอดมิน, กลุ่มที่ไม่มีอยู่ และหน้ารายละเอียดนัด
+
+### Security
+- ขยับ `ws` เป็น 8.23.1 (Dependabot #9 · high · runtime ผ่าน `@libsql/client`) และ override `minimatch` ของ lint เป็น 11.0.10 (Dependabot #7, #8 · dev เท่านั้น)
 
 ## [1.2.1] - 2026-11-30
 

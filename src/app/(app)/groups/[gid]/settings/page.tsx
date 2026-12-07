@@ -6,18 +6,22 @@ import { Aurora } from "@/components/brand";
 import { SettingsView } from "@/components/groups/SettingsView";
 import { Icon } from "@/components/icons/Icon";
 import { Name } from "@/components/Name";
+import NotFound from "@/app/not-found";
 import { loadGroupSettings } from "../../_lib/load";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("groupSettings");
-  return { title: t("title") };
+  // noindex ทุกกรณี (หน้าส่วนตัวของสมาชิก · ครอบคลุมกรณีโหลดไม่ได้ที่เรนเดอร์ not-found เอง) — ไม่โหลดข้อมูลกลุ่มในเมทาดาทา จึงไม่มีอะไรรั่ว
+  return { title: t("title"), robots: { index: false, follow: false } };
 }
 
 /** ตั้งค่ากลุ่ม — แก้ชื่อ/ช่วงเวลา · สมาชิก · ชวนเพื่อน · โอน admin · ออก/ลบกลุ่ม (ส่วนที่ role ใช้ไม่ได้ถูกซ่อน) */
 export default async function GroupSettingsPage({ params }: { params: Promise<{ gid: string }> }) {
   const user = await requireUser();
   const { gid } = await params;
-  const { group, invites } = await loadGroupSettings(gid);
+  const loaded = await loadGroupSettings(gid);
+  if (loaded === null) return <NotFound />; // เหตุผล: groups/_lib/load.ts
+  const { group, invites } = loaded;
   const t = await getTranslations();
   return (
     <>

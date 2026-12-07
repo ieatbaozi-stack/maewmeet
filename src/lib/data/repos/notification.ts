@@ -113,6 +113,11 @@ export async function listVisibleNotifications(
   userId: string,
   q: { limit: number; cursor: NotificationCursor | null },
 ): Promise<NotificationRow[]> {
+  return visibleNotificationsQuery(db, userId, q);
+}
+
+/** Perf/UX P1: คิวรีของ listVisibleNotifications แบบยังไม่รัน (query builder) — ให้ service รวมกับคิวรีจำนวนใน db.batch เดียว (1 round trip) */
+export function visibleNotificationsQuery(db: DbOrTx, userId: string, q: { limit: number; cursor: NotificationCursor | null }) {
   const conds: SQL[] = [eq(notification.userId, userId), visibleToOwner];
   if (q.cursor) conds.push(sql`(${notification.createdAt}, ${notification.id}) < (${q.cursor.createdAt}, ${q.cursor.id})`);
   return db
@@ -124,12 +129,18 @@ export async function listVisibleNotifications(
 }
 
 export async function countUnreadVisibleNotifications(db: DbOrTx, userId: string): Promise<number> {
-  const rows = await db
+  return unreadCountOf(await unreadVisibleCountQuery(db, userId));
+}
+
+/** Perf/UX P1: คิวรีของ countUnreadVisibleNotifications แบบยังไม่รัน — ผลแปลงด้วย unreadCountOf */
+export function unreadVisibleCountQuery(db: DbOrTx, userId: string) {
+  return db
     .select({ n: count() })
     .from(notification)
     .where(and(eq(notification.userId, userId), isNull(notification.readAt), visibleToOwner));
-  return Number(rows[0]?.n ?? 0);
 }
+
+export const unreadCountOf = (rows: readonly { n: number }[]): number => Number(rows[0]?.n ?? 0);
 
 /** mark อ่านแล้วตาม id — เฉพาะของเจ้าของ (id ของคนอื่นถูกเมินเงียบ ๆ) · คืนจำนวนแถวที่เปลี่ยน */
 export async function markNotificationsReadByIds(db: DbOrTx, userId: string, ids: readonly string[], now: number): Promise<number> {

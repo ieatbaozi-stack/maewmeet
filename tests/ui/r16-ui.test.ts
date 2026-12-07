@@ -1,6 +1,6 @@
 // R16 §2 (U1–U4) + H4 ฝั่งกระดิ่ง: คำเชิญจาก super admin นอกกลุ่ม · โครงที่ตรวจได้ใน node (CSS/ซอร์ส) ของ UI เล็ก
 import { createTranslator } from 'next-intl';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { notificationView } from '@/components/notifications/model';
@@ -60,21 +60,35 @@ describe('U2 legend แท็บเอากลับ — สีเดียว�
   });
 });
 
-describe('U3 ออกจากระบบ/ลบบัญชี ส่งสัญญาณนำทางให้ NavProgress', () => {
-  it.each(['src/components/auth/AccountActions.tsx', 'src/components/account/DeleteAccountSheet.tsx'])('%s: signalNavStart("/login") ก่อน router.replace', (f) => {
+describe('P3 ออกจากระบบ/ลบบัญชี ล้าง cache ฝั่ง client ด้วยการนำทางเต็มหน้า (#63)', () => {
+  it.each(['src/components/auth/AccountActions.tsx', 'src/components/account/DeleteAccountSheet.tsx'])('%s: window.location.replace("/login") ไม่ใช้ router', (f) => {
     const src = read(f);
-    expect(src).toContain('import { signalNavStart } from "@/components/shell/nav-start"');
-    expect(src.indexOf('signalNavStart("/login")')).toBeGreaterThan(-1);
-    expect(src.indexOf('signalNavStart("/login")')).toBeLessThan(src.indexOf('router.replace("/login")'));
+    expect(src).toContain('window.location.replace("/login")');
+    expect(src).not.toContain('router.replace("/login")');
+    expect(src).not.toContain('nav-start');
   });
 });
 
-describe('U4 skeleton ค้างขั้นต่ำ 250 ms ครอบ loading.tsx', () => {
-  it('SkeletonHold อยู่ที่ root layout และใช้ skeletonHoldUntil เดิม', () => {
-    expect(read('src/app/layout.tsx')).toContain('<SkeletonHold />');
-    const src = read('src/components/shell/SkeletonHold.tsx');
-    expect(src).toContain('skeletonHoldUntil');
-    expect(src).toContain('NAV_LOADING_ATTR');
+describe('Perf/UX L2–L5 ไม่เหลือ skeleton / เส้น progress / ตัวค้าง skeleton', () => {
+  it('root layout ไม่มี NavProgress/SkeletonHold และโมดูลเดิมถูกลบ', () => {
+    const layout = read('src/app/layout.tsx');
+    expect(layout).not.toContain('NavProgress');
+    expect(layout).not.toContain('SkeletonHold');
+    for (const f of ['NavProgress.tsx', 'SkeletonHold.tsx', 'nav-start.ts', 'useMinSkeleton.ts']) {
+      expect(existsSync(path.join(ROOT, 'src/components/shell', f))).toBe(false);
+    }
+  });
+  it('loading.tsx ทั้งสองใช้แมวโหลด (LoadingState → Loader) ไม่มีกล่อง skeleton', () => {
+    const ls = read('src/components/shell/LoadingState.tsx');
+    expect(ls).toContain('<Loader size="page"');
+    expect(ls).toContain('states');
+    expect(ls).not.toContain('skeleton');
+    expect(read('src/components/shell/Loader.tsx')).toContain('role="status"');
+    expect(read('src/components/shell/Loader.tsx')).toContain('sr-only');
+  });
+  it('CSS กลางไม่มี .skeleton / .nav-progress / .loading-note', () => {
+    const css = read('src/app/globals.css');
+    expect(css).not.toMatch(/\.skeleton|\.nav-progress|\.loading-note/);
   });
 });
 

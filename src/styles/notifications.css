@@ -32,8 +32,6 @@ a.notif-row:focus-visible { outline-offset: calc(var(--focus-ring) * -1); }
 
 .notif-foot { display: grid; justify-items: center; gap: var(--space-2); margin-top: var(--space-4); }
 .notif-retention { font-size: var(--text-xs); color: var(--ink-muted); text-align: center; margin-top: var(--space-3); }
-.notif-skel { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
-.notif-skel > div { height: calc(var(--space-6) + var(--space-3)); }
 
 @media (min-width: 48em) {
   .notif-row { padding: var(--space-3) var(--space-5); }

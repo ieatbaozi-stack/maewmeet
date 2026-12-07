@@ -6,9 +6,11 @@
 import { z } from 'zod';
 import {
   countUnreadVisibleNotifications,
-  listVisibleNotifications,
   markAllNotificationsRead,
   markNotificationsReadByIds,
+  unreadCountOf,
+  unreadVisibleCountQuery,
+  visibleNotificationsQuery,
   type NotificationCursor,
   type NotificationRow,
 } from '@/lib/data/repos/notification';
@@ -17,6 +19,7 @@ import type { Actor } from '@/lib/rbac/types';
 import { AppError } from '@/lib/shared/errors';
 import { NOTIFICATION_LIST_DEFAULT, NOTIFICATION_LIST_MAX, NOTIFICATION_READ_IDS_MAX } from '@/lib/shared/limits';
 import type { DataCtx } from '../context';
+import { readBatch } from '../batch';
 import { inTx } from '../tx';
 import { publicParams } from '../notifications/notify';
 import { asUser } from './group-common';
@@ -74,14 +77,24 @@ export async function listMyNotifications(actor: Actor, query: NotificationListQ
   const me = asUser(actor);
   const limit = parseLimit(query.limit, NOTIFICATION_LIST_DEFAULT, NOTIFICATION_LIST_MAX);
   const cursor = decodeCursor(query.cursor);
-  const rows = await listVisibleNotifications(ctx.db, me.id, { limit: limit + 1, cursor });
+  // Perf/UX P1: รายการ + จำนวนที่ยังไม่อ่าน (ผูก user_id ของผู้เรียกทั้งคู่ · หลัง authorize) ใน batch เดียว — เดิมรอกันเป็นทอด 2 round trip
+  const [rows, unread] = await readBatch(ctx.db, [visibleNotificationsQuery(ctx.db, me.id, { limit: limit + 1, cursor }), unreadVisibleCountQuery(ctx.db, me.id)] as const);
   const page = rows.slice(0, limit);
   const last = page[page.length - 1];
   return {
     notifications: page.map(toDto),
     nextCursor: rows.length > limit && last ? Buffer.from(JSON.stringify({ c: last.createdAt, i: last.id }), 'utf8').toString('base64url') : null,
-    unreadCount: await countUnreadVisibleNotifications(ctx.db, me.id),
+    unreadCount: unreadCountOf(unread),
   };
+}
+
+/**
+ * Perf/UX P1: จำนวนที่ยังไม่อ่านอย่างเดียว (ป้ายกระดิ่งใน layout) — ด่านเดียวกับ listMyNotifications (`notification.list.own` ของตัวเอง)
+ * = listMyNotifications(…).unreadCount ทุกค่า แต่ 1 query และไม่อ่านแถวแจ้งเตือน
+ */
+export async function countMyUnreadNotifications(actor: Actor, ctx: DataCtx): Promise<number> {
+  authorize(actor, 'notification.list.own', ownerRes(actor));
+  return countUnreadVisibleNotifications(ctx.db, asUser(actor).id);
 }
 
 /** {ids} | {all:true} → ทำเครื่องหมายอ่านแล้วเฉพาะของฉัน · คืนจำนวนที่เปลี่ยนจริง + unreadCount ใหม่ */

@@ -17,6 +17,7 @@ import type { AdminGroupDetailDto } from "@/lib/data/serializers/admin";
 import { RestoreGroupDialog } from "./RestoreGroupDialog";
 import { PURGE_WARN_DAYS, purgeDaysLeft } from "./restore-model";
 import type { Failure } from "./usePaged";
+import { Loader } from "@/components/shell/Loader";
 
 type Load = { kind: "loading" } | { kind: "error"; failure: Failure } | { kind: "ready"; group: AdminGroupDetailDto };
 type Dialog = null | { kind: "transfer"; toUserId: string } | { kind: "delete" } | { kind: "restore" };
@@ -54,12 +55,7 @@ export function AdminGroupDetail({ groupId }: { groupId: string }) {
 
   if (load.kind === "loading") {
     return (
-      <div className="admin-loading" aria-busy="true">
-        <div className="skeleton skeleton-req" />
-        <p className="loading-note" role="status">
-          {t("states.loading")}
-        </p>
-      </div>
+      <Loader label={t("states.loaderLabel")} testId="admin-loading" />
     );
   }
   if (load.kind === "error") {

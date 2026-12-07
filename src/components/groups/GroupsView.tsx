@@ -18,7 +18,6 @@ import { FlashNotice, Notice } from "./Notice";
 import { Name, withNames } from "@/components/Name";
 import { inviterLabel } from "./invite-label";
 import { BusyButton } from "@/components/shell/BusyButton";
-import { signalNavStart } from "@/components/shell/nav-start";
 
 type Sheets = null | "create" | "join";
 type Status = { kind: "ok" | "error"; text: string } | null;
@@ -146,7 +145,6 @@ export function GroupsView({ groups, invites }: { groups: GroupSummaryDto[]; inv
           onClose={() => setSheet(null)}
           onDone={(id, name) => {
             setFlash({ key: "groups.createSheet.created", values: { name } });
-            signalNavStart(`/groups/${id}`);
             router.push(`/groups/${id}`);
           }}
         />
@@ -160,7 +158,6 @@ export function GroupsView({ groups, invites }: { groups: GroupSummaryDto[]; inv
                 ? { key: "groups.join.already", values: { name: r.groupName } }
                 : { key: "groups.join.joined", values: { name: r.groupName } },
             );
-            signalNavStart(`/groups/${r.groupId}`);
             router.push(`/groups/${r.groupId}`);
           }}
         />

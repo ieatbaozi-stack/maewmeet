@@ -11,6 +11,7 @@ import { Sheet } from "@/components/shell/Sheet";
 import { format, type CalendarLocale, type DateISO } from "@/lib/calendar";
 import { CreateCta, FreeDetail } from "./FreeDetail";
 import { FreeMonthGrid } from "./FreeMonthGrid";
+import { Loader } from "@/components/shell/Loader";
 import { FreeSummary } from "./FreeSummary";
 import { clockOf, dayMap, defaultPanelDate, durationMsg, nobodyLoggedBusy, summarize, type AvData, type AvSegment } from "./model";
 
@@ -183,9 +184,7 @@ export function FreeView({ data, gid, groupName = "", myId, month, monthTitle, n
           ) : null}
         </>
       ) : (
-        <p className="loading-note cal-load-note" role="status" data-testid="free-loading">
-          {t("availability.loading")}
-        </p>
+        <Loader label={t("availability.loading")} testId="free-loading" />
       )}
     </section>
   );

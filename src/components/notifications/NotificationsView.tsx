@@ -5,7 +5,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Cat } from "@/components/brand";
 import { Icon } from "@/components/icons/Icon";
+import { Loader } from "@/components/shell/Loader";
 import { useNotifications } from "@/components/shell/NotificationsProvider";
+import { useLoaderHold } from "@/components/shell/useLoaderHold";
 import type { CalendarLocale } from "@/lib/calendar";
 import { fetchNotifications, markRead } from "./api";
 import {
@@ -34,6 +36,8 @@ export function NotificationsView({ initial, initialNowMs }: NotificationsViewPr
   const { setUnread, markedOne, refresh } = useNotifications();
 
   const [status, setStatus] = useState<Status>(initial ? "ready" : "error");
+  // L3: แมวที่โผล่แล้วค้างอย่างน้อย --loader-hold · ระหว่างค้างยังไม่แสดงเนื้อหา/ข้อผิดพลาด
+  const loaderShown = useLoaderHold(status === "loading");
   const [items, setItems] = useState<NotificationItem[]>(initial?.notifications ?? []);
   const [cursor, setCursor] = useState<string | null>(initial?.nextCursor ?? null);
   const [unread, setLocalUnread] = useState<number>(initial?.unreadCount ?? 0);
@@ -189,9 +193,9 @@ export function NotificationsView({ initial, initialNowMs }: NotificationsViewPr
           </button>
         ) : null}
       </header>
-      <main className="main" id="main" aria-busy={status === "loading"}>
-        {status === "loading" ? <LoadingBlock /> : null}
-        {status === "error" ? (
+      <main className="main" id="main" aria-busy={loaderShown}>
+        {loaderShown ? <Loader label={t("notifications.loading")} testId="notif-loading" /> : null}
+        {status === "error" && !loaderShown ? (
           <>
             <div className="alert" role="alert" data-testid="notif-error">
               <Icon name="circle-alert" />
@@ -206,7 +210,7 @@ export function NotificationsView({ initial, initialNowMs }: NotificationsViewPr
             </button>
           </>
         ) : null}
-        {status === "ready" ? (
+        {status === "ready" && !loaderShown ? (
           <>
             <p
               className="notif-sub"
@@ -266,26 +270,6 @@ export function NotificationsView({ initial, initialNowMs }: NotificationsViewPr
           </>
         ) : null}
       </main>
-    </>
-  );
-}
-
-function LoadingBlock() {
-  const t = useTranslations();
-  return (
-    <>
-      <div className="notif-card" aria-hidden="true" data-testid="notif-loading">
-        <div className="notif-skel">
-          <div className="skeleton" />
-          <div className="skeleton" />
-          <div className="skeleton" />
-          <div className="skeleton" />
-        </div>
-      </div>
-      <p className="loading-note" role="status">
-        <Icon name="refresh-cw" size="sm" />
-        <span>{t("notifications.loading")}</span>
-      </p>
     </>
   );
 }

@@ -12,7 +12,8 @@ import { Icon, type IconName } from "@/components/icons/Icon";
 import { format, type CalendarLocale } from "@/lib/calendar";
 import { callApiFull } from "@/components/appointments/api";
 import { Spinner } from "@/components/shell/Spinner";
-import { useMinSkeleton } from "@/components/shell/useMinSkeleton";
+import { Loader } from "@/components/shell/Loader";
+import { useLoaderHold } from "@/components/shell/useLoaderHold";
 import { RsvpConfirm } from "@/components/appointments/RsvpConfirm";
 import { rsvpConfirmKind, type MyConflict } from "@/components/appointments/model";
 import type { AppointmentDetailDto } from "@/lib/data/serializers/appointments";
@@ -69,7 +70,7 @@ export function HomeView({ initial, initialNowMs }: HomeViewProps) {
   const locale = useLocale() as CalendarLocale;
 
   const [status, setStatus] = useState<Status>(initial.kind === "error" ? "error" : "ready");
-  const homeSkel = useMinSkeleton(status === "loading");
+  const homeSkel = useLoaderHold(status === "loading");
   const [items, setItems] = useState<HomeAppointment[]>(initial.kind === "ready" ? initial.appointments : []);
   const [noGroup, setNoGroup] = useState(initial.kind === "no-group");
   const [nowMs, setNowMs] = useState(initialNowMs);
@@ -329,14 +330,8 @@ function GuestChip() {
 function LoadingMain() {
   const t = useTranslations();
   return (
-    <main className="main home-main" id="main" aria-busy="true" data-testid="home-loading">
-      <div className="skeleton" style={{ height: "var(--space-5)", width: "40%", margin: "var(--space-3) 0" }} />
-      <div className="skeleton" style={{ height: "calc(var(--space-7) * 5)", borderRadius: "var(--radius-lg)" }} />
-      <p className="loading-note" role="status">
-        <Icon name="refresh-cw" size="sm" />
-        <span>{t("home.loading")}</span>
-      </p>
-      <div className="skeleton" style={{ height: "calc(var(--space-7) * 3)", marginTop: "var(--space-5)" }} />
+    <main className="main home-main" id="main" data-testid="home-loading">
+      <Loader size="page" label={t("home.loading")} />
     </main>
   );
 }

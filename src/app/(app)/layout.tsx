@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { requireUser } from "@/app/_lib/session";
 import { NotificationsProvider } from "@/components/shell/NotificationsProvider";
+import { BfcacheGuard } from "@/components/shell/BfcacheGuard";
 import { TabBar } from "@/components/shell/TabBar";
 import { loadUnreadCount } from "./_lib/unread";
 
@@ -17,6 +18,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <div className="app">
         {children}
         <TabBar />
+        <BfcacheGuard />
       </div>
     </NotificationsProvider>
   );

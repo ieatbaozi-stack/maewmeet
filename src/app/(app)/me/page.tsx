@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
 import { requireUser } from "@/app/_lib/session";
@@ -33,13 +34,20 @@ async function pendingResetCount(): Promise<number | null> {
   }
 }
 
+/** ป้ายจำนวนคำขอ reset (super admin) — แยก Suspense: ส่วนอื่นของหน้าขึ้นก่อน ไม่รอ query นี้ (P2) · ระหว่างรอไม่แสดงอะไร (ป้ายเล็กเกินกว่าจะมีแมว) */
+async function PendingResetsBadge() {
+  const t = await getTranslations("me");
+  const pending = await pendingResetCount();
+  return pending ? <span className="tag tag-wait">{t("adminResetsBadge", { count: pending })}</span> : null;
+}
+
 /** ฉัน (UX W10 / F8) — บัญชี (ชื่อ, ความเป็นส่วนตัว, ลบบัญชี — R5) · การแสดงผล · ความปลอดภัย (เปลี่ยน PIN, ออกจากระบบ) · ผู้ดูแลระบบ (เฉพาะ super admin) */
 export default async function MePage() {
   const user = await requireUser();
-  const locale = parseLocale(await getLocale());
-  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
-  const t = await getTranslations("me");
-  const pending = user.isAdmin ? await pendingResetCount() : null;
+  // P2: ตรวจสิทธิ์ (requireUser) มาก่อนแล้ว · งานที่เหลือไม่ขึ้นต่อกัน → คู่ขนาน
+  const [localeRaw, jar, t] = await Promise.all([getLocale(), cookies(), getTranslations("me")]);
+  const locale = parseLocale(localeRaw);
+  const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
   return (
     <>
       <Aurora intensity="hero" />
@@ -64,7 +72,9 @@ export default async function MePage() {
             </Link>
             <Link className="menu-row" href="/admin/pin-resets">
               <span>{t("adminResets")}</span>
-              {pending ? <span className="tag tag-wait">{t("adminResetsBadge", { count: pending })}</span> : null}
+              <Suspense fallback={null}>
+                <PendingResetsBadge />
+              </Suspense>
               <Icon name="chevron-right" />
             </Link>
           </section>

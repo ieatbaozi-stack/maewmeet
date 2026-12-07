@@ -71,15 +71,21 @@ export type MemberWithUser = MemberRow & { displayName: string };
 
 /** สมาชิกทั้งกลุ่ม: admin → moderator → member แล้วตามเวลาเข้า */
 export async function listMembers(db: DbOrTx, groupId: string): Promise<MemberWithUser[]> {
+  return membersOf(await membersQuery(db, groupId));
+}
+
+/** Perf/UX P1: คิวรีของ listMembers แบบยังไม่รัน (ใส่ใน db.batch ได้) — แปลงผลด้วย membersOf · ผู้เรียกต้องผ่านด่านกลุ่มมาแล้ว */
+export function membersQuery(db: DbOrTx, groupId: string) {
   const rank = sql`CASE ${groupMember.role} WHEN 'admin' THEN 0 WHEN 'moderator' THEN 1 ELSE 2 END`;
-  const rows = await db
+  return db
     .select({ m: groupMember, displayName: user.displayName })
     .from(groupMember)
     .innerJoin(user, eq(user.id, groupMember.userId))
     .where(eq(groupMember.groupId, groupId))
     .orderBy(asc(rank), asc(groupMember.joinedAt), asc(groupMember.userId));
-  return rows.map((r) => ({ ...r.m, displayName: r.displayName }));
 }
+
+export const membersOf = (rows: readonly { m: MemberRow; displayName: string }[]): MemberWithUser[] => rows.map((r) => ({ ...r.m, displayName: r.displayName }));
 
 export type MemberWithBusyFlag = MemberWithUser & { hasUpcomingBusy: boolean };
 
