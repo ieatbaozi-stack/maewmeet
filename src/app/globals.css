@@ -412,10 +412,10 @@
   .btn-label[data-state="busy"]::after { padding-inline-start: 0; }
   .btn[aria-busy="true"] { cursor: progress; }
 
-  /* transition: สลับหน้า (F1) = CSS fade-in บน <main> ของหน้าใหม่ (opacity + ยก 6 px) — เนื้อหาอยู่ใน DOM ทันที ไม่บล็อกอะไร (ไม่ใช้ ViewTransition) · TabBar/TopBar อยู่นอก main จึงนิ่ง · reduced-motion: --dur-slow = 0
+  /* transition: สลับหน้า (F1) = CSS fade-in บน <main> ของหน้าใหม่ (opacity + ยกขึ้นตาม --page-in-rise) — เนื้อหาอยู่ใน DOM ทันที ไม่บล็อกอะไร (ไม่ใช้ ViewTransition) · TabBar/TopBar อยู่นอก main จึงนิ่ง · reduced-motion: --dur-slow = 0
      ระหว่างรอหน้าใหม่ (TabBar ตั้ง html[data-nav-pending] ผ่าน useLinkStatus) main เดิมจางเหลือ ~0.55 โดยไม่เพิ่มเวลารอ · sheet/dialog เข้า-ออก = fade + slide เหมือนกันทุกตัว (F3) — transform/opacity เท่านั้น */
   .main { animation: mm-page-in var(--dur-slow) var(--ease-out); }
-  @keyframes mm-page-in { from { opacity: 0; transform: translateY(6px); } }
+  @keyframes mm-page-in { from { opacity: 0; transform: translateY(var(--page-in-rise)); } }
   html[data-nav-pending] .main { opacity: 0.55; transition: opacity var(--dur-fast) ease-in; }
   .scrim { animation: fade-in var(--dur) var(--ease-out); }
   @keyframes fade-in { from { opacity: 0; } }
