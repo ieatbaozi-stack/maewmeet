@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   try {
     const view = await loadAppointmentView(id);
-    return view ? { title: view.appointment.title } : {};
+    return view ? { title: view.appointment.title } : { robots: { index: false, follow: false } }; // not-found: noindex เหมือน notFound() · ไม่มีชื่อนัด
   } catch {
     return {}; // 404/ผิดพลาดอื่น: ให้ตัวหน้าตัดสินเอง
   }

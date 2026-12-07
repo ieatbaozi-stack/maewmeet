@@ -1,5 +1,5 @@
 // โหลดข้อมูลหน้ากลุ่มฝั่งเซิร์ฟเวอร์ — เรียก service ตรง (authorize() บรรทัดแรกของ service ยังทำงานเหมือนผ่าน API)
-// สิทธิ์ตัดสินที่ service เสมอ: ไม่ใช่สมาชิก / กลุ่มไม่มี / ถูกลบ → NOT_FOUND → notFound() (404 ไม่ยืนยันว่ากลุ่มมีอยู่)
+// สิทธิ์ตัดสินที่ service เสมอ: ไม่ใช่สมาชิก / กลุ่มไม่มี / ถูกลบ → NOT_FOUND → คืน null แล้วหน้าเรนเดอร์ not-found เอง (ไม่ยืนยันว่ากลุ่มมีอยู่)
 import { cache } from "react";
 import { dataCtx } from "@/lib/data/context";
 import { getGroup, getGroupPage, groupParamsSchema, listMyGroups } from "@/lib/data/services/groups";

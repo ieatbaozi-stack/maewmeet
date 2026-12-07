@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: { params: Promise<{ gid: stri
   const { gid } = await params;
   try {
     const page = await loadGroupPage(gid);
-    return page ? { title: page.group.name } : {};
+    return page ? { title: page.group.name } : { robots: { index: false, follow: false } }; // not-found: noindex เหมือน notFound() · ไม่มีชื่อกลุ่ม
   } catch {
     return {}; // 404/ผิดพลาดอื่น: ให้ตัวหน้าตัดสินเอง (notFound / error boundary) — metadata ไม่ทำให้ request ล้ม
   }

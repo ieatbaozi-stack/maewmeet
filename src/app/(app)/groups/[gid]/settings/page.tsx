@@ -11,7 +11,8 @@ import { loadGroupSettings } from "../../_lib/load";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("groupSettings");
-  return { title: t("title") };
+  // noindex ทุกกรณี (หน้าส่วนตัวของสมาชิก · ครอบคลุมกรณีโหลดไม่ได้ที่เรนเดอร์ not-found เอง) — ไม่โหลดข้อมูลกลุ่มในเมทาดาทา จึงไม่มีอะไรรั่ว
+  return { title: t("title"), robots: { index: false, follow: false } };
 }
 
 /** ตั้งค่ากลุ่ม — แก้ชื่อ/ช่วงเวลา · สมาชิก · ชวนเพื่อน · โอน admin · ออก/ลบกลุ่ม (ส่วนที่ role ใช้ไม่ได้ถูกซ่อน) */

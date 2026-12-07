@@ -23,3 +23,20 @@ describe('not-found แบบไม่โยน (streaming)', () => {
     });
   }
 });
+
+describe('noindex เมื่อเรนเดอร์ not-found เอง (L1)', () => {
+  for (const f of [
+    'src/app/(app)/groups/[gid]/page.tsx',
+    'src/app/(app)/groups/[gid]/settings/page.tsx',
+    'src/app/(app)/groups/[gid]/appointments/page.tsx',
+    'src/app/(app)/appointments/[id]/page.tsx',
+  ]) {
+    it(`${f} generateMetadata มี robots index:false`, () => {
+      expect(read(f)).toMatch(/robots: \{ index: false, follow: false \}/);
+    });
+  }
+  it('หน้ากลุ่ม/นัดที่โหลดไม่ได้ไม่คืนชื่อ (title มาเฉพาะเมื่อโหลดได้)', () => {
+    expect(read('src/app/(app)/groups/[gid]/page.tsx')).toMatch(/page \? \{ title: page\.group\.name \} : \{ robots/);
+    expect(read('src/app/(app)/appointments/[id]/page.tsx')).toMatch(/view \? \{ title: view\.appointment\.title \} : \{ robots/);
+  });
+});

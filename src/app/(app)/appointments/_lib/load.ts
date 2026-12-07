@@ -1,5 +1,5 @@
 // โหลดนัดฝั่งเซิร์ฟเวอร์ — เรียก service ตรง (authorize() บรรทัดแรกของ service ทำงานเหมือนผ่าน API)
-// ไม่ใช่สมาชิก / ถูกลบออก / นัดไม่มี / id ผิดรูป → notFound() (404 ไม่แยกจากไม่มีอยู่จริง)
+// ไม่ใช่สมาชิก / ถูกลบออก / นัดไม่มี / id ผิดรูป → คืน null แล้วหน้าเรนเดอร์ not-found เอง (ไม่แยกจากไม่มีอยู่จริง)
 import { cache } from "react";
 import { z } from "zod";
 import { dataCtx } from "@/lib/data/context";
@@ -38,7 +38,7 @@ export const loadAppointment = cache(async (id: string): Promise<AppointmentDeta
 
 /**
  * R18 §S (ADR 0016 §4): มุมมองตามผู้ดู — สมาชิก = รายละเอียดเดิม · แขกที่มีผล = GuestAppointmentDto (ไม่มี groupId/รายชื่อ)
- * ไม่ใช่ทั้งสองแบบ → notFound() เหมือนเดิม · cache ต่อ request (generateMetadata + page อ่านครั้งเดียว)
+ * ไม่ใช่ทั้งสองแบบ → null (หน้าเรนเดอร์ not-found เอง) · cache ต่อ request (generateMetadata + page อ่านครั้งเดียว)
  */
 export const loadAppointmentView = cache(async (id: string): Promise<AppointmentViewDto | null> => {
   const parsed = idSchema.safeParse(id);
