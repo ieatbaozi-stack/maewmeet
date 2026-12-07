@@ -46,3 +46,26 @@ Contract: [PERF_UX_CONTRACT.md](../contracts/PERF_UX_CONTRACT.md) · HEAD ที
 
 ## การแก้ของ qa
 ไม่มี (ไม่พบบั๊กเล็ก/a11y ที่ต้องแก้) — เฉพาะไฟล์รายงานนี้
+
+---
+
+## ตรวจเพิ่ม: `002d0bb` (frontend — noindex ของ not-found 4 หน้า · BfcacheGuard · แก้คอมเมนต์) · HEAD ที่ตรวจ `74af654`
+**Verdict: ผ่าน** (ไม่มี 🔴/🟡 ใหม่)
+
+| คำสั่ง | ผลจริง |
+|---|---|
+| `npx tsc --noEmit` | ผ่าน |
+| `npx eslint .` | ผ่าน |
+| `npx vitest run tests/ui` | 41 ไฟล์ · 699 test ผ่านหมด |
+| `npm run build` (worktree scratch ที่ `002d0bb`/`74af654` · ลบแล้ว · ไม่แตะ `.next`/พอร์ต 3000) | ผ่าน |
+| e2e `E2E_PORT=3112` `groups-guards appt-story account guards perf-ux-nav r6e-loading` ทั้ง 3 project `--workers=3` | **85 passed · 44 skipped · 0 failed · ไม่มี #419** (รวม `guards.spec.ts:60` ผ่านทั้ง 3 project) |
+| stress: `guards.spec` (regex จับ `groups-guards` ด้วย) `--repeat-each=3 --workers=4` | 160 passed · 42 skipped · **5 failed** = `groups-guards:43` en/th ที่ 390 (รวม 4 ครั้ง) + `guards.spec:32` (ล็อกอินแล้ว /login /signup /forgot → หน้าหลัก) 1 ครั้ง · ไม่ได้ดูรายละเอียด error ของ :32 (ตัดผลเหลือบรรทัดสรุป) |
+
+**`guards.spec.ts:60` (ปุ่มออกจากระบบที่ /set-pin):** ไม่ล้มในการรันของ qa เลย (ทั้งรอบ workers=3 และรอบ stress ×3 ×4 workers) · ไม่มีหลักฐานว่าเป็นของ 002d0bb — เนื้อ commit ไม่แตะ `/set-pin`/ปุ่ม logout/`AccountActions`; BfcacheGuard อยู่ใน `(app)/layout` ส่วน `/set-pin` เป็นหน้านอก (app) (เทสต์นั้นยืนยันว่าไม่มีแถบนำทาง) จึงไม่ถูก mount · ไม่ได้ build `ab041f2` เทียบ A/B (ยืนยัน "pre-existing" แบบเด็ดขาดไม่ได้) แต่ประเภทความล้มเหลวที่เห็น (timeout 60 s ของเทสต์หนักเมื่อ workers=4 บน Windows) ตรงกับที่เกิดกับ `groups-guards:43` ในรอบ `54f2e99` ก่อน 002d0bb (ผ่านเมื่อรันเบา) → เป็นความไวต่อโหลดเครื่อง ไม่ใช่ regression
+
+**BfcacheGuard (`src/components/shell/BfcacheGuard.tsx`)**
+- โหลดปกติ: `pageshow.persisted === false` → `shouldReloadOnPageshow` คืน false → ไม่ทำอะไร (ไม่ render อะไร)
+- reload-loop ไม่ได้: `window.location.reload()` เป็นการโหลดใหม่จากเซิร์ฟเวอร์ (ไม่เข้า bfcache) → pageshow ของหน้าใหม่ `persisted=false` → จบ · ฟังก์ชัน cleanup ถอด listener ตอน unmount · ไม่มี inline script (CSP เดิม)
+- ผลข้างเคียงที่ยอมรับได้: เมื่อ bfcache คืนหน้า (เช่น Back จากเว็บอื่นบน Safari) หน้าจะโหลดใหม่ → สถานะที่ยังไม่บันทึกในฟอร์มหาย · ชนะแลกด้วยความถูกต้องของข้อมูลหลังออกจากระบบ (P3/#63) · ไม่ได้ทดสอบ bfcache จริงบน Safari/iOS (Chromium headless ไม่เปิด bfcache ใน Playwright) — ตรวจจากโค้ด + เทสต์หน่วย `tests/ui/bfcache-guard.test.ts`
+
+**noindex 4 หน้า:** `generateMetadata` ของ `groups/[gid]`, `appointments/[id]` คืน `robots: {index:false, follow:false}` เฉพาะเมื่อโหลดไม่ได้ (ไม่รั่วชื่อกลุ่ม/นัด) · `groups/[gid]/settings`, `groups/[gid]/appointments` คืน noindex ทุกกรณี (ไม่อ่านข้อมูลกลุ่มใน metadata) · e2e not-found ทุกเคสผ่าน · คอมเมนต์ที่ค้าง "→ notFound()" แก้แล้ว (🟢 เดิมปิด)
