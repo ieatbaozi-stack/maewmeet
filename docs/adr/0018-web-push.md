@@ -113,6 +113,7 @@ ALTER TABLE user ADD COLUMN push_preview text NOT NULL DEFAULT 'full' CHECK (pus
 ### 7. ความปลอดภัย
 - สิทธิ์ตรวจที่เซิร์ฟเวอร์ทุก API (§3) · ไม่รับ `userId` จาก client
 - **ตรวจ endpoint (กัน SSRF):** `https:` · ไม่มี userinfo · พอร์ตปริยาย · ความยาว ≤ 1024 · โฮสต์ตรง allowlist (`*.push.apple.com` ยืนยันแล้ว [A1] · ของ Chrome/Firefox/Edge platform ยืนยันจาก endpoint จริงบน preview ก่อนตั้งค่า) · ตอนส่งไม่ตาม redirect
+  - allowlist ที่ implement (`PUSH_HOST_ALLOWLIST` ใน `src/lib/integrations/push/endpoint.ts` · `dc27b8c` · ตรงตัว หรือ subdomain ตามขอบ label เฉพาะแถวที่ระบุ): `push.apple.com` (+ subdomain · Apple [A1] ยืนยันแล้ว) · `fcm.googleapis.com` (ตรงตัว · Chrome/Android) · `updates.push.services.mozilla.com` (ตรงตัว · Firefox) · `notify.windows.com` (+ subdomain · Edge/WNS) — สามรายการหลังมีแหล่งอ้างอิงในคอมเมนต์ของไฟล์นั้น (เข้าถึง 2026-12-08) แต่ **ยังไม่ยืนยันกับ endpoint จริง** → ตรวจใน D7 บน preview · เพิ่มโฮสต์ = แก้ไฟล์นั้นที่เดียว + security ตรวจ
 - ตรวจ `p256dh` = 65 ไบต์ขึ้นต้น `0x04` · `auth` = 16 ไบต์ [R1]
 - ไม่ log endpoint/คีย์/JWT/private key · `last_error` เป็นรหัสล้วน (กฎ 7)
 - rate limit ด้วย `takeSlots` ต่อผู้ใช้: `PUT`/`DELETE` (เสนอ 20 ครั้ง/10 นาที) · `test` (เสนอ 3 ครั้ง/10 นาที) — ตัวเลขจริง platform + security กำหนด
