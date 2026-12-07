@@ -203,6 +203,9 @@
   --loader-hop: 2.5px;                  /* ระยะยกหัว (หน่วย user unit ใน viewBox 120) */
   --loader-tilt: 4deg;                  /* องศาเอียงหัว */
   --loader-wag: 10deg;                  /* องศาแกว่งหาง */
+  --loader-head-origin: 60px 64px;      /* จุดหมุนหัวแมว (user unit ใน viewBox 120) */
+  --loader-tail-origin: 82px 100px;     /* จุดหมุนหาง (user unit ใน viewBox 120) */
+  --page-in-rise: 6px;                  /* ระยะเลื่อนขึ้นตอนหน้าเข้า (page-in) */
 }
 
 /* ภาษาอังกฤษ: ไม่มีวรรณยุกต์ซ้อน ใช้ line-height แน่นขึ้นเล็กน้อย */
