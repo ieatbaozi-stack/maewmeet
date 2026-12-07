@@ -101,3 +101,20 @@ $ npx vitest run tests/platform/perf-ux-golden.test.ts --reporter=agent
 ## ตรวจไม่ได้
 - e2e (`tests/e2e/perf-ux-nav.spec.ts` P3/F1, `r6e-loading.spec.ts`) ไม่ได้รันในเครื่อง Windows นี้ → ดูผล CI
 - bfcache บน Safari/iOS PWA จริง (L2)
+
+---
+
+## ภาคผนวก — ตรวจซ้ำ commit `002d0bb` (frontend · แก้ L1–L3)
+ตรวจเฉพาะ `git show 002d0bb` (10 ไฟล์ · `src/` 8 + `tests/ui/` 2)
+
+- **🟢 L1: ปิดแล้ว** (📖✅) — `groups/[gid]/page.tsx` และ `appointments/[id]/page.tsx`: เมื่อ loader ได้ `null` คืน `{ robots: { index: false, follow: false } }` อย่างเดียว ไม่มี title/ชื่อกลุ่ม/ชื่อนัด · `groups/[gid]/settings` และ `groups/[gid]/appointments`: metadata ใส่ noindex ทุกกรณี และใช้แค่ข้อความแปลคงที่ ไม่โหลดข้อมูลกลุ่ม · ทาง `catch` (error อื่น) ยังคืน `{}` = ไปที่ error boundary เหมือนเดิม ไม่ใช่หน้า not-found · ไม่มีข้อมูลใหม่ใน metadata
+- **🟢 L2: ปิดในโค้ด** (📖✅) — `src/components/shell/BfcacheGuard.tsx` (client component ใน `(app)/layout.tsx`): `pageshow` + `event.persisted === true` → `location.reload()` · ไม่มี input จากผู้ใช้/URL ทำให้ใช้ในทางผิดไม่ได้ · **ไม่วนซ้ำ**: หลัง reload หน้าโหลดใหม่จากเครือข่าย จึงได้ `persisted = false` · listener ถอดออกตอน unmount · ไม่เป็น inline script (อยู่ใน bundle `'self'`) · ไม่แตะ CSP/`next.config.ts` · ❓ ยังต้องลองบน iPhone/Safari จริงตามเกณฑ์ §7 (Playwright ปิด bfcache)
+- **🟢 L3: ปิดแล้ว** (📖) — คอมเมนต์ใน `groups/_lib/load.ts:2`, `appointments/_lib/load.ts:2` และ `:41` ตรงกับพฤติกรรม (คืน null)
+- ไม่มี `<script>`/`dangerouslySetInnerHTML`/การเปลี่ยน CSP ใน diff
+
+```
+$ npx vitest run tests/ui/bfcache-guard.test.ts tests/ui/streamed-not-found.test.ts --reporter=agent
+ Test Files  2 passed (2) · Tests 14 passed (14)
+```
+
+**Verdict หลัง `002d0bb`: ผ่าน (PASS)** — 🔴 0 · 🟡 0 · 🟢 เปิดอยู่ 0 (L2 รอแค่ยืนยันบนเครื่องจริง ไม่บล็อก)
