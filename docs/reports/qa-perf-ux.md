@@ -69,3 +69,25 @@ Contract: [PERF_UX_CONTRACT.md](../contracts/PERF_UX_CONTRACT.md) · HEAD ที
 - ผลข้างเคียงที่ยอมรับได้: เมื่อ bfcache คืนหน้า (เช่น Back จากเว็บอื่นบน Safari) หน้าจะโหลดใหม่ → สถานะที่ยังไม่บันทึกในฟอร์มหาย · ชนะแลกด้วยความถูกต้องของข้อมูลหลังออกจากระบบ (P3/#63) · ไม่ได้ทดสอบ bfcache จริงบน Safari/iOS (Chromium headless ไม่เปิด bfcache ใน Playwright) — ตรวจจากโค้ด + เทสต์หน่วย `tests/ui/bfcache-guard.test.ts`
 
 **noindex 4 หน้า:** `generateMetadata` ของ `groups/[gid]`, `appointments/[id]` คืน `robots: {index:false, follow:false}` เฉพาะเมื่อโหลดไม่ได้ (ไม่รั่วชื่อกลุ่ม/นัด) · `groups/[gid]/settings`, `groups/[gid]/appointments` คืน noindex ทุกกรณี (ไม่อ่านข้อมูลกลุ่มใน metadata) · e2e not-found ทุกเคสผ่าน · คอมเมนต์ที่ค้าง "→ notFound()" แก้แล้ว (🟢 เดิมปิด)
+
+---
+
+## ตรวจเพิ่ม: CI `lint` ล้มที่ PR #71 → แก้โดย ux `3c3b8b0` + frontend `f01c41e` · HEAD ที่ตรวจ `f01c41e`
+**Verdict: ผ่าน**
+
+รันทุกขั้นของ job `lint` ใน `.github/workflows/ci.yml` เหมือน CI (ไม่ใช่แค่ eslint) + job อื่นที่เป็นสคริปต์:
+| ขั้น CI | คำสั่ง | ผลจริง |
+|---|---|---|
+| lint | `npm run lint` | ผ่าน (exit 0) |
+| lint | `bash .github/scripts/check-env-example.sh .env.example` | ผ่าน — "ไม่มีค่าลับ" |
+| lint | `bash .github/scripts/check-style-literals.sh src` | ผ่าน — "src: ไม่มีค่าสี hex / px นอก tokens" (exit 0) |
+| typecheck | `npm run typecheck` | ผ่าน |
+| contrast | `npm run contrast` | ผ่าน — 330 คู่ · ไม่ผ่าน 0 · ต่ำสุด 4.54:1 · token ธีมมืดตรงกันครบ |
+| test | `npm run db:check` | ผ่าน ("Everything's fine") |
+| (vitest) | `npx vitest run tests/ui` | 41 ไฟล์ · 699 test ผ่าน |
+| build + e2e | build ใน worktree scratch + `qa-cs` (สคริปต์ scratch) `r6e-loading` `perf-ux-nav` ที่ `E2E_PORT=3113` | 22 passed · 14 skipped (ตั้งใจรันเฉพาะ mobile-390) · 0 failed |
+
+ไม่ได้รันซ้ำ: `drizzle-kit migrate` สองรอบ/`npm test` ทั้งชุด/e2e ทั้งชุด (diff รอบนี้เป็น CSS ล้วน ไม่แตะ migration) · `ci-env.sh`/`changed-code.sh`/`keepalive.sh` ไม่เกี่ยวกับ diff
+
+**ค่าไม่เปลี่ยน** (computed-style บน production build ของ `f01c41e`, mobile-390): หัวแมว `transform-origin = 60px 64px` · หาง `82px 100px` · `--page-in-rise = 6px` · animation `mm-loader-head` ยังทำงาน · `.main` ยังใช้ `mm-page-in` · diff `b2d44fb..f01c41e` ใน `src` มีเฉพาะการแทน literal ด้วย `var()` 3 จุด + นิยาม token 3 ตัว (`tokens.css`) — ไม่มีค่าอื่นเปลี่ยน · เทสต์ F1/loader ใน `perf-ux-nav`/`r6e-loading` ผ่าน
+บทเรียน: อัปเดตรายการตรวจ qa ให้รัน `check-style-literals.sh src` ทุกรอบที่แตะ CSS (รอบก่อนรันแค่ eslint/tsc/vitest จึงพลาด)
