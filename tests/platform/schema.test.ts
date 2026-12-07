@@ -1,4 +1,4 @@
-// R0-4: migration จริงจาก drizzle/ บน DB ว่าง · 22 ตาราง (R15: ลบ place_search_cache) · constraint สำคัญปฏิเสธจริง (ARCHITECTURE §3)
+// R0-4: migration จริงจาก drizzle/ บน DB ว่าง · 23 ตาราง (R15: ลบ place_search_cache) · constraint สำคัญปฏิเสธจริง (ARCHITECTURE §3)
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { is } from 'drizzle-orm';
 import { getTableConfig, SQLiteTable } from 'drizzle-orm/sqlite-core';
@@ -25,6 +25,7 @@ const EXPECTED_TABLES = [
   'notification_outbox',
   'pepper_fingerprint',
   'pin_reset_request',
+  'push_subscription', // Web Push (0008)
   'rate_limit_bucket',
   'session',
   'system_heartbeat',
@@ -56,16 +57,16 @@ afterAll(async () => {
 });
 
 describe('migration', () => {
-  it('apply บน DB ว่างได้ และได้ 22 ตารางตรงชื่อ ARCHITECTURE §3', async () => {
+  it('apply บน DB ว่างได้ และได้ 23 ตารางตรงชื่อ ARCHITECTURE §3', async () => {
     const rs = await exec(
       "select name from sqlite_master where type='table' and name not like 'sqlite_%' and name not like '__drizzle%' order by name",
     );
     const names = rs.rows.map((r) => String(r.name));
     expect(names).toEqual(EXPECTED_TABLES);
-    expect(names).toHaveLength(22);
+    expect(names).toHaveLength(23);
   });
 
-  it('schema.ts ประกาศ 22 ตารางชุดเดียวกับที่อยู่ใน DB', () => {
+  it('schema.ts ประกาศ 23 ตารางชุดเดียวกับที่อยู่ใน DB', () => {
     // is(v, SQLiteTable) = type guard ของ drizzle (ตรวจ entityKind) — ไม่ต้องเดาโครงสร้างภายในของตาราง
     const tables = Object.values(schema)
       .flatMap((v) => (is(v, SQLiteTable) ? [getTableConfig(v).name] : []))
