@@ -614,27 +614,27 @@ Schedule ชื่อ `reminders` อยู่ใน `vercel.json` ทุก 15 
 อ้างอิง `docs/contracts/WEB_PUSH_CONTRACT.md` · ถ้าไม่ตั้ง env VAPID ทั้ง 3 ตัว = ช่องทาง Web Push ปิดเงียบ (กระดิ่ง/LINE ทำงานปกติ · `/api/health` แสดง `push:false`) · ตั้งไม่ครบ 3 ตัว หรือรูปผิด = **แอปบูตล้ม** (ทุก URL 500 → G1)
 
 ### L1 ตั้งค่า (boss ทำ main บอกทีละขั้น)
-**ลำดับ:** L1.1 ทำ **ก่อน merge** · L1.2–L1.5 ทำ **หลัง merge**
-☐ **L1.1 (ก่อน merge)** รัน migration `0008` (ตาราง `push_subscription` + คอลัมน์ `outbox.push_subscription_id` + `user.push_preview`) กับฐาน **preview (`maewmeet-preview`) ก่อน แล้วค่อย prod (`maewmeet-prod`)** ด้วยคำสั่งแบบ B6 (เปลี่ยน URL/token เป็นของแต่ละฐาน) · ตรวจว่าจบไม่มี error · migration เพิ่มอย่างเดียว โค้ดรุ่นเก่ายังใช้ฐานนี้ได้ · แล้วจึงบอก main ว่าพร้อม merge
-☐ **L1.2 (หลัง merge)** สร้างคู่คีย์บนเครื่อง boss **แยก 2 คู่ — Preview 1 คู่ และ Production อีก 1 คู่** (รันคำสั่งสองครั้ง):
+**ลำดับ (ตาม WEB_PUSH_CONTRACT §3/§6):** L1.1–L1.4 ทำ **ก่อน merge ทั้งหมด** · L1.5 merge · L1.6 ตรวจหลัง deploy
+☐ **L1.1 (ก่อน merge)** สร้างคู่คีย์บนเครื่อง boss **แยก 2 คู่ — Preview 1 คู่ และ Production อีก 1 คู่** (รันคำสั่งสองครั้ง):
 ```powershell
 npx web-push generate-vapid-keys
 ```
-  ได้ Public Key กับ Private Key (base64url) · เก็บทั้งคู่ใน Bitwarden ทันที · **ห้ามส่งในแชท/ภาพหน้าจอ/PR** (Public Key ไม่ลับแต่ต้องคู่กับ Private Key)
-☐ **L1.3 (หลัง merge)** Vercel → Settings → Environment Variables เพิ่ม 3 ตัว **ทั้งสอง environment แยกค่ากัน** (Production ใช้คู่ Production · Preview ใช้คู่ Preview):
+  ได้ Public Key กับ Private Key (base64url) · เก็บทั้งคู่ใน Bitwarden ทันที · **ห้ามส่งในแชท/ภาพหน้าจอ/PR** (Public Key ไม่ลับแต่ต้องคู่กับ Private Key) · แล้ว Vercel → Settings → Environment Variables ตั้ง 3 ตัวนี้ให้ environment **Preview** (ด้วยคู่ Preview) — ตัวแปร Production ตั้งที่ L1.4:
   - `VAPID_PUBLIC_KEY` = Public Key (Type Config ได้)
   - `VAPID_PRIVATE_KEY` = Private Key (**Type Secret**)
   - `VAPID_SUBJECT` = `https://maewmeet.vercel.app` (ไม่ใช้อีเมลส่วนตัว · ต้องเป็น `https:` ที่ไม่ใช่ localhost หรือ `mailto:`)
-  แล้ว **Redeploy** production (ถ้าตั้ง Preview ด้วย ให้ redeploy preview)
-☐ **L1.4 (ตรวจหลัง deploy)** เปิด `https://maewmeet.vercel.app/api/health` ต้องได้ `ok:true` และ `"push":true` (ถ้าได้ 500 ทุกหน้า = env ไม่ครบ/รูปผิด → ดู log ของ Vercel หาชื่อตัวแปรที่แจ้ง · G1) · F4: ตรวจ header ของ service worker:
+☐ **L1.2 (ก่อน merge)** รัน migration `0008` (ตาราง `push_subscription` + คอลัมน์ `outbox.push_subscription_id` + `user.push_preview`) กับฐาน **preview (`maewmeet-preview`)** ด้วยคำสั่งแบบ B6 (เปลี่ยน URL/token เป็นของฐาน preview) · ตรวจว่าจบไม่มี error · migration เพิ่มอย่างเดียว โค้ดรุ่นเก่ายังใช้ฐานนี้ได้ · แล้ว Redeploy preview ของ branch นี้
+☐ **L1.3 (ก่อน merge · D7)** ทดสอบบนมือถือจริงที่ **preview deployment**: เปิดแอปที่ติดตั้งบนหน้าจอหลัก (iOS ต้อง Add to Home Screen ก่อน) → `/me` → เปิดแจ้งเตือนบนเครื่องนี้ → กดทดสอบ → ต้องได้การแจ้งเตือน · ล็อกจอแล้วสร้างนัดจากอีกบัญชี → ต้องเด้ง → แตะแล้วเปิดหน้านัด · logout แล้วต้องไม่เด้ง · ผ่านแล้วค่อยไปต่อ
+☐ **L1.4 (ก่อน merge)** ตั้ง env 3 ตัวเดิมให้ environment **Production** ด้วยคู่คีย์ **Production** (คนละคู่กับ Preview) · รัน migration `0008` กับฐาน **prod (`maewmeet-prod`)** ด้วยคำสั่งแบบ B6 (เปลี่ยน URL/token เป็นของ prod) · ตรวจว่าจบไม่มี error · แล้วจึงบอก main ว่าพร้อม merge
+☐ **L1.5** boss ตรวจและกด Merge เอง (Vercel deploy production อัตโนมัติ)
+☐ **L1.6 (ตรวจหลัง deploy)** เปิด `https://maewmeet.vercel.app/api/health` ต้องได้ `ok:true` และ `"push":true` (ถ้าได้ 500 ทุกหน้า = env ไม่ครบ/รูปผิด → ดู log ของ Vercel หาชื่อตัวแปรที่แจ้ง · G1 · แก้แล้ว Redeploy) · ตรวจ header ของ service worker:
 ```powershell
 (Invoke-WebRequest -Uri "https://maewmeet.vercel.app/sw.js" -Method Head -UseBasicParsing).Headers['Cache-Control']
 ```
-  ต้องเห็น `no-cache, no-store, must-revalidate`
-☐ **L1.5 (ตรวจหลัง deploy)** ทดสอบบนมือถือจริง: เปิดแอปที่ติดตั้งบนหน้าจอหลัก (iOS ต้อง Add to Home Screen ก่อน) → `/me` → เปิดแจ้งเตือนบนเครื่องนี้ → กดทดสอบ → ต้องได้การแจ้งเตือน
+  ต้องเห็น `no-cache, no-store, must-revalidate` · แล้วทดสอบบนมือถือบน production สั้น ๆ (เปิดแจ้งเตือน → กดทดสอบ → ได้การแจ้งเตือน)
 
 ### L2 หมุนคีย์ — เฉพาะเมื่อสงสัยว่า Private Key รั่ว
-สร้างคู่ใหม่ (L1.2) → แทนค่า 3 ตัวใน Vercel → Redeploy · **ผลกระทบ:** การลงทะเบียนเครื่องเก่าทั้งหมดใช้ไม่ได้ (ผูกกับคีย์เดิม) — แอปลงทะเบียนใหม่ให้เองตอนผู้ใช้เปิดแอปครั้งถัดไป (ไม่ต้องทำอะไร) · ระหว่างนั้นเครื่องที่ยังไม่เปิดแอปจะไม่ได้ push (กระดิ่งในแอปยังทำงาน) · ไม่หมุนตามรอบเวลา
+สร้างคู่ใหม่ (L1.1) → แทนค่า 3 ตัวใน Vercel → Redeploy · **ผลกระทบ:** การลงทะเบียนเครื่องเก่าทั้งหมดใช้ไม่ได้ (ผูกกับคีย์เดิม) — แอปลงทะเบียนใหม่ให้เองตอนผู้ใช้เปิดแอปครั้งถัดไป (ไม่ต้องทำอะไร) · ระหว่างนั้นเครื่องที่ยังไม่เปิดแอปจะไม่ได้ push (กระดิ่งในแอปยังทำงาน) · ไม่หมุนตามรอบเวลา
 
 ### L3 ปิดฉุกเฉิน
 ลบ env `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` **ทั้ง 3 ตัว** ใน Vercel แล้ว **Redeploy** → ช่องทางปิดเงียบ (`push:false`) · ลบแค่บางตัว = บูตล้ม (ห้าม) · ข้อมูลการลงทะเบียนเดิมในฐานยังอยู่ ตั้ง env กลับแล้วใช้ต่อได้ (ถ้าคีย์คู่เดิม)
