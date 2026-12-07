@@ -1,0 +1,50 @@
+/*
+ * แจ้งเตือนบนเครื่อง (Web Push · ADR 0018) — การ์ดใน /me + แถบชวนหน้าหลัก · เจ้าของ: Front-end · docs/design/WEB_PUSH_UI.md
+ * ทุกค่ามาจาก var(--*) (ห้าม hex/px) · ใช้คลาสกลางเดิม: .settings .btn .switch-row .switch .form-error .field-hint
+ */
+.push-card .push-lead { margin-top: 0; line-height: var(--leading); }
+.push-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.push-status-label { color: var(--ink-muted); }
+.push-badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); font-size: var(--text-sm); font-weight: var(--weight-medium); line-height: var(--leading); }
+.push-badge[data-tone="on"] { background: var(--free); color: var(--free-ink); }
+.push-badge[data-tone="off"] { background: var(--surface-2); color: var(--ink-muted); }
+.push-badge[data-tone="warn"] { background: var(--warn); color: var(--warn-ink); }
+
+.push-box { display: grid; gap: var(--space-2); padding: var(--space-4); background: var(--surface-2); border: var(--border) solid var(--line); border-radius: var(--radius-sm); line-height: var(--leading); overflow-wrap: anywhere; }
+.push-box h3 { font-size: var(--text-lg); font-weight: var(--weight-semibold); line-height: var(--leading-heading); }
+.push-box p { font-size: var(--text-md); }
+.push-box .push-box-line { font-size: var(--text-sm); color: var(--ink-muted); }
+.push-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); counter-reset: push-step; }
+.push-steps li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: start; font-size: var(--text-md); counter-increment: push-step; }
+.push-steps li::before {
+  content: counter(push-step); display: grid; place-items: center; width: var(--avatar-sm); height: var(--avatar-sm);
+  border-radius: var(--radius-full); background: var(--accent-soft); color: var(--accent-soft-ink); font-size: var(--text-sm); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums;
+}
+
+.push-preview { margin-top: 0; }
+.push-note:empty { display: none; }
+.push-note { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--free-ink); background: var(--free); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); }
+
+.push-devices ul { margin: 0; padding: 0; list-style: none; display: grid; }
+.push-devices-title { font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--ink-muted); margin-bottom: var(--space-1); }
+.push-device { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap); padding: var(--space-2) 0; border-top: var(--border) solid var(--line); }
+.push-device:first-child { border-top: 0; }
+.push-device-main { display: grid; gap: var(--space-1); min-width: 0; }
+.push-device-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; }
+.push-device-name b { font-weight: var(--weight-medium); }
+.push-device-added { font-size: var(--text-xs); color: var(--ink-muted); }
+.push-remove { flex: none; min-width: var(--tap); }
+
+/* แถบชวนในหน้าหลัก: อยู่ในกระแส (ไม่ fixed) · มือถือ ปุ่มซ้อนเต็มกว้าง · iPad ข้อความซ้าย ปุ่มเรียงแถวขวา */
+.push-prompt { display: grid; gap: var(--space-3); margin-top: var(--space-3); padding: var(--space-4); background: var(--accent-soft); color: var(--accent-soft-ink); border-radius: var(--radius-lg); }
+.push-prompt-text { font-size: var(--text-md); line-height: var(--leading); }
+.push-prompt-actions { display: grid; gap: var(--space-2); }
+.push-prompt-actions .btn { width: 100%; }
+.push-prompt .form-error { color: var(--danger-ink); }
+.home-main > .push-prompt { grid-column: 1 / -1; }
+@media (min-width: 48em) {
+  .push-prompt { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .push-prompt .form-error { grid-column: 1 / -1; }
+  .push-prompt-actions { grid-auto-flow: column; }
+  .push-prompt-actions .btn { width: auto; }
+}

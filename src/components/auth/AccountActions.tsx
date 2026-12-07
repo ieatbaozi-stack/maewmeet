@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
+import { unsubscribeBestEffort } from "@/components/push/push-client";
 import { Sheet } from "@/components/shell/Sheet";
 import { callApi } from "./api";
 import { failureText } from "./errors";
@@ -20,7 +21,8 @@ export function AccountActions() {
 
   function toLogin() {
     // P3 (#63): นำทางเต็มหน้า — router cache/หน่วยความจำฝั่ง client ของคนเดิมหายหมด (กด Back แล้วไม่เห็นข้อมูลเดิม)
-    window.location.replace("/login");
+    // ADR 0018 §2: ยกเลิก push ของเครื่องนี้แบบ best-effort (timeout สั้น · ไม่บล็อก) ก่อนออก — เซิร์ฟเวอร์ลบแถวเองผ่าน cascade ของ session อยู่แล้ว
+    void unsubscribeBestEffort().finally(() => window.location.replace("/login"));
   }
 
   async function signOut(path: "/api/auth/logout" | "/api/auth/logout-all") {

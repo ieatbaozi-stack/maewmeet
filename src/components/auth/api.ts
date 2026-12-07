@@ -9,7 +9,7 @@ export type ApiResult<T> =
   | { ok: false; kind: "network" };
 
 export interface CallOptions {
-  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   fetchImpl?: typeof fetch;
   signal?: AbortSignal;

@@ -10,6 +10,17 @@ export const E2E_BASE_URL = `http://localhost:${E2E_PORT}`;
 export const E2E_DATABASE_URL = process.env.TURSO_DATABASE_URL || `file:${path.join(tmpdir(), 'maewmeet-e2e.db')}`;
 
 /**
+ * คีย์ VAPID **สำหรับทดสอบเท่านั้น** (สร้างด้วย `npx web-push generate-vapid-keys` ครั้งเดียว · ไม่เคยใช้กับ preview/production · ห้ามเอาไปใส่ที่อื่น)
+ * ทำให้ช่องทาง Web Push "เปิด" ในเซิร์ฟเวอร์ e2e → การ์ดใน /me ขึ้น · ไม่มีการส่งจริง (Chromium ของ Playwright subscribe จริงไม่ได้ — ดู tests/e2e/support/push.ts)
+ * เปลี่ยนค่าที่นี่ = ไม่กระทบสิ่งใดนอกเทสต์ · ไม่ใส่ใน .env.example
+ */
+export const E2E_VAPID = {
+  publicKey: 'BB7H24jIY0K-upXcvmr9JbpPbJlqAuUmzv0Us6VDKffjAozvvbmYRxjyi1GzYEeY2L99Xf6_RmDBHyKEfl2rW7o',
+  privateKey: 'rlPTAsUFFui2bDwBPvc_oPVKqkK04xbcDNX_5lJuRT0',
+  subject: 'https://maewmeet.test',
+} as const;
+
+/**
  * env ขั้นต่ำของ `next start` (src/lib/shared/env.ts ล้มตอนเริ่มถ้าขาด)
  * ความลับใช้ของ CI ถ้ามี ไม่งั้นสุ่มต่อรอบ · APP_ORIGIN = URL ที่เทสต์ใช้จริง (CSRF ของ POST /api/prefs)
  */
@@ -23,6 +34,10 @@ export function e2eServerEnv(): Record<string, string> {
     // S4/S5: เทสต์ให้ทุก "เครื่อง" มี IP สมมติผ่าน x-real-ip (tests/e2e/support/auth.ts) → ต้องบอกแอปว่าเชื่อ header นี้ (จำลองว่าอยู่หลัง proxy)
     TRUST_PROXY_HEADERS: '1',
     NEXT_TELEMETRY_DISABLED: '1',
+    // Web Push (ADR 0018): คีย์ทดสอบด้านบน
+    VAPID_PUBLIC_KEY: E2E_VAPID.publicKey,
+    VAPID_PRIVATE_KEY: E2E_VAPID.privateKey,
+    VAPID_SUBJECT: E2E_VAPID.subject,
   };
 }
 
