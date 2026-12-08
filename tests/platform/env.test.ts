@@ -239,4 +239,26 @@ describe('loadEnv — VAPID_*', async () => {
   it('ค่าว่าง (บรรทัด X= ใน .env.example) = ไม่ได้ตั้ง', () => {
     expect(vapidConfig(loadEnv({ ...devEnv(), VAPID_PUBLIC_KEY: '', VAPID_PRIVATE_KEY: ' ', VAPID_SUBJECT: '' }))).toBeNull();
   });
+
+  it('S4: คีย์ทดสอบ e2e ใช้ได้ใน dev/test แต่ต้องล้ม (EnvError) บน preview และ production โดยไม่พิมพ์ค่าคีย์', async () => {
+    const { E2E_VAPID } = await import('../e2e/support/env');
+    const e2eKeys = {
+      VAPID_PUBLIC_KEY: E2E_VAPID.publicKey,
+      VAPID_PRIVATE_KEY: E2E_VAPID.privateKey,
+      VAPID_SUBJECT: E2E_VAPID.subject,
+    };
+    expect(vapidConfig(loadEnv({ ...devEnv(), ...e2eKeys }))?.publicKey).toBe(E2E_VAPID.publicKey);
+    const deployedBase = {
+      ...devEnv(),
+      TURSO_DATABASE_URL: 'libsql://maewmeet-x.turso.io',
+      TURSO_AUTH_TOKEN: 't',
+      APP_ORIGIN: 'https://maewmeet.vercel.app',
+    };
+    for (const vercelEnv of ['preview', 'production'] as const) {
+      const e = catchEnvError({ ...deployedBase, VERCEL_ENV: vercelEnv, ...e2eKeys });
+      expect(e.variables).toContain('VAPID_PUBLIC_KEY');
+      expect(e.message).not.toContain(E2E_VAPID.publicKey);
+      expect(e.message).not.toContain(E2E_VAPID.privateKey);
+    }
+  });
 });

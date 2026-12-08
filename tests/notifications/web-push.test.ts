@@ -232,6 +232,24 @@ describe('ข้อ 3: dispatcher (push service จำลอง · ตารา�
     expect((await pushOutbox(h))[0]).toMatchObject({ status: 'dead', last_error: 'PUSH_REDIRECT' });
   });
 
+  it('S3: ตรวจ endpoint ซ้ำตอนส่งจริง — นอก allowlist / ผิดรูป → dead PUSH_HOST โดยไม่ยิง fetch (ทั้ง dispatch และ test)', async () => {
+    const { id } = await subscribe(w.a);
+    await mustCreate(w.b, w.gid);
+    for (const badEndpoint of ['https://evil.example/wp/1', 'http://web.push.apple.com/1', 'https://169.254.169.254/latest']) {
+      await h.rows('UPDATE push_subscription SET endpoint = ? WHERE id = ?', [badEndpoint, id]);
+      await h.rows("UPDATE notification_outbox SET status = 'pending', attempts = 0, next_attempt_at = 0, last_error = NULL WHERE channel = 'web_push'");
+      const push = fakePush();
+      await dispatch();
+      expect(push.calls, badEndpoint).toHaveLength(0);
+      expect((await pushOutbox(h))[0]).toMatchObject({ status: 'dead', last_error: 'PUSH_HOST' });
+
+      const testRes = await post<{ sent: number; failed: number }>(w.a.c, '/api/me/push/test');
+      expect(testRes.status).toBe(200);
+      expect(testRes.data).toEqual({ sent: 0, failed: 1 });
+      expect(push.calls, badEndpoint).toHaveLength(0);
+    }
+  });
+
   it('อ่านในแอปแล้ว → ไม่ส่ง (dead READ) · ถูกแทนที่ → ไม่ส่ง (dead SUPERSEDED)', async () => {
     await subscribe(w.a);
     const ap = await mustCreate(w.b, w.gid);

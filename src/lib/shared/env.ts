@@ -84,6 +84,11 @@ const envObject = z.object({
 
 const VAPID_KEYS = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'] as const;
 const BASE64URL_RE = /^[A-Za-z0-9_-]+$/;
+// S4: คีย์สาธารณะของชุดทดสอบ e2e ใน tests/e2e/support/env.ts (เปิดเผยใน repo — ห้ามใช้บน preview/production)
+const E2E_TEST_VAPID_PUBLIC_KEY_BYTES = Buffer.from(
+  'BB7H24jIY0K-upXcvmr9JbpPbJlqAuUmzv0Us6VDKffjAozvvbmYRxjyi1GzYEeY2L99Xf6_RmDBHyKEfl2rW7o',
+  'base64url',
+);
 
 /** base64url ไม่มี '=' (รูปที่ `web-push generate-vapid-keys` สร้าง) → ไบต์ · ผิดรูป = null */
 export function decodeBase64Url(v: string): Buffer | null {
@@ -144,6 +149,12 @@ export const deployedEnvSchema = baseEnvSchema.superRefine((env, ctx) => {
   }
   if (env.APP_ORIGIN === undefined && (env.VERCEL_ENV === 'production' || env.VERCEL_URL === undefined)) {
     ctx.addIssue({ code: 'custom', path: ['APP_ORIGIN'], message: 'required in production (preview may fall back to VERCEL_URL)' });
+  }
+  if (env.VAPID_PUBLIC_KEY !== undefined) {
+    const pub = decodeBase64Url(env.VAPID_PUBLIC_KEY);
+    if (pub !== null && pub.equals(E2E_TEST_VAPID_PUBLIC_KEY_BYTES)) {
+      ctx.addIssue({ code: 'custom', path: ['VAPID_PUBLIC_KEY'], message: 'must not reuse the public e2e test key when deployed' });
+    }
   }
 });
 

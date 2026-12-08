@@ -6,6 +6,7 @@
 import { generateRequestDetails, getVapidHeaders } from 'web-push';
 import { PUSH_DISPATCH } from '@/lib/shared/limits';
 import type { VapidConfig } from './config';
+import { checkPushEndpoint } from './endpoint';
 
 export type PushFetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -86,10 +87,13 @@ export function parseRetryAfter(value: string | null, nowMs: number): number | n
 }
 
 export async function sendPush(config: VapidConfig, target: PushTarget, payload: string, opts: PushSendOptions, nowMs: number): Promise<PushResult> {
+  // S3: ตรวจ endpoint ซ้ำตอนส่งจริง (defense-in-depth เผื่อ allowlist เปลี่ยนหรือค่าในฐานผิดรูป — ไม่ยิงเครือข่ายเด็ดขาด)
+  const checked = checkPushEndpoint(target.endpoint);
+  if (!checked.ok) return { outcome: 'dead', code: 'PUSH_HOST' };
   let details: ReturnType<typeof generateRequestDetails>;
   try {
-    const aud = new URL(target.endpoint).origin;
-    details = generateRequestDetails({ endpoint: target.endpoint, keys: { p256dh: target.p256dh, auth: target.auth } }, payload, {
+    const aud = checked.url.origin;
+    details = generateRequestDetails({ endpoint: checked.url.href, keys: { p256dh: target.p256dh, auth: target.auth } }, payload, {
       vapidDetails: null,
       headers: { Authorization: vapidAuthorization(config, aud, nowMs) },
       TTL: opts.ttlSec,
