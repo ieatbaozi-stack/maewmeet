@@ -12,6 +12,7 @@ vi.mock('node:crypto', async (importOriginal) => {
   return { ...real, default: { ...real, argon2: wrapped }, argon2: wrapped };
 });
 
+import { generateVAPIDKeys } from 'web-push';
 import { GET as healthGET } from '@/app/api/health/route';
 import { resetArgon2Cache } from '@/app/api/health/argon2';
 import { POST as prefsPOST } from '@/app/api/prefs/route';
@@ -44,9 +45,35 @@ describe('/api/health', () => {
     const res = await health();
     expect(res.headers.get('cache-control')).toBe(CACHE_CONTROL);
     const text = await res.text();
-    expect(Object.keys(JSON.parse(text)).sort()).toEqual(['argon2', 'db', 'heartbeatAgeHours', 'node', 'ok', 'pepper', 'version']);
+    expect(Object.keys(JSON.parse(text)).sort()).toEqual(['argon2', 'db', 'heartbeatAgeHours', 'node', 'ok', 'pepper', 'push', 'version']);
+    expect(typeof JSON.parse(text).push).toBe('boolean'); // บูลีนเท่านั้น ไม่เผยค่า/ชื่อ (ADR 0018 §8)
     for (const v of Object.values(t.env)) if (v.length >= 8) expect(text).not.toContain(v); // เลขเวอร์ชัน pepper '1' สั้นเกินกว่าจะเทียบเป็นความลับ (health แสดง currentVersion ตามสัญญา)
     expect(text).not.toMatch(/file:|libsql:|turso|\/tmp|maewmeet-test|Error|at /i);
+  });
+
+  it('push: false เมื่อไม่มีคีย์ VAPID · true เมื่อครบ 3 ตัว · body ไม่มีคีย์/ชื่อตัวแปร VAPID', async () => {
+    const names = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'] as const;
+    const saved = names.map((n) => process.env[n]);
+    const keys = generateVAPIDKeys();
+    try {
+      for (const n of names) delete process.env[n];
+      resetEnvCache();
+      expect(((await (await health()).json()) as { push: boolean }).push).toBe(false);
+      process.env.VAPID_PUBLIC_KEY = keys.publicKey;
+      process.env.VAPID_PRIVATE_KEY = keys.privateKey;
+      process.env.VAPID_SUBJECT = 'https://maewmeet.test';
+      resetEnvCache();
+      const res = await health();
+      const text = await res.text();
+      expect(res.status).toBe(200);
+      expect((JSON.parse(text) as { push: boolean }).push).toBe(true);
+      expect(text).not.toContain(keys.publicKey);
+      expect(text).not.toContain(keys.privateKey);
+      expect(text).not.toMatch(/VAPID|mailto|maewmeet\.test/i);
+    } finally {
+      names.forEach((n, i) => (saved[i] === undefined ? delete process.env[n] : (process.env[n] = saved[i])));
+      resetEnvCache();
+    }
   });
 
   it('env เสีย → 503 โดยไม่บอกชื่อตัวแปร/ค่า และไม่ hash argon2 ซ้ำทุกครั้ง', async () => {
