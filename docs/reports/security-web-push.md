@@ -7,13 +7,15 @@
 - ระดับ: 🔴 ร้ายแรง (ต้องแก้) · 🟡 กลาง · 🟢 ต่ำ/ข้อสังเกต
 
 ## สรุป
-| ระดับ | จำนวน |
-|---|---|
-| 🔴 | 0 |
-| 🟡 | 1 (S1 — ข้อเสนอเดิมที่ยังไม่ทำ · ไม่บล็อก merge แต่ควรทำ) |
-| 🟢 | 4 (ข้อสังเกต) |
+| ระดับ | จำนวน (ที่ `5b444fb`) | หลังตรวจซ้ำ (`a8aad74`) |
+|---|---|---|
+| 🔴 | 0 | 0 |
+| 🟡 | 1 (S1 — ข้อเสนอเดิมที่ยังไม่ทำ · ไม่บล็อก merge แต่ควรทำ) | **0** (S1 ปิดแล้วที่ `599870f`) |
+| 🟢 | 4 (ข้อสังเกต S2–S5) | **2** (S3, S4 ปิดแล้วที่ `a8aad74` · คงเหลือ S2, S5 เป็นข้อสังเกต) |
 
-**Verdict: ผ่านแบบมีข้อสังเกต** — actor จาก session เท่านั้น · ของคนอื่น = 404 เหมือนไม่มี · CSRF/must_change_pin/rate limit ผ่านด่านกลาง · SSRF allowlist ไม่ถูกหลอก (✅ 25 กรณี) · fetch ไม่ตาม redirect + timeout · ตรวจผู้รับซ้ำตอนส่ง (session/สถานะบัญชี/เจ้าของ subscription/NOT_VISIBLE/READ/SUPERSEDED) · payload ไม่มีสถานที่/PIN/token · sw.js ไม่มี fetch/cache/importScripts/message · CSP ไม่เปลี่ยน · ไม่มีความลับจริงใน repo/log · migration เพิ่มอย่างเดียว · `npm audit` 0
+**Verdict: ผ่านแบบมีข้อสังเกต (ที่ `5b444fb`) → ผ่าน (หลังตรวจซ้ำ `d399c8f..HEAD` ที่ `a8aad74`)** — actor จาก session เท่านั้น · ของคนอื่น = 404 เหมือนไม่มี · CSRF/must_change_pin/rate limit ผ่านด่านกลาง · SSRF allowlist ไม่ถูกหลอก (✅ 25 กรณี) · ตรวจ endpoint ซ้ำตอนส่งจริง (`PUSH_HOST` ไม่ยิงเครือข่าย) · fetch ไม่ตาม redirect + timeout · ตรวจผู้รับซ้ำตอนส่ง (session/สถานะบัญชี/เจ้าของ subscription/NOT_VISIBLE/READ/SUPERSEDED) · payload ไม่มีสถานที่/PIN/token · sw.js ไม่มี fetch/cache/importScripts/message · CSP ไม่เปลี่ยน · ไม่มีความลับจริงใน repo/log · `deployedEnvSchema` ปฏิเสธคีย์ทดสอบ e2e · logout ปิดแจ้งเตือนค้างในถาดแล้ว · migration เพิ่มอย่างเดียว · `npm audit` 0
+
+> หมายเหตุตรวจซ้ำท้ายรอบ: Claude `security` (Claude Opus 5.5) ตรวจเต็มรอบที่ `5b444fb` แล้ว และ boss ยกเว้นให้ตรวจส่วนแก้ท้ายรอบ (`git diff d399c8f..HEAD` ถึง `a8aad74`) ด้วย Antigravity ข้ามโมเดล (Gemini 4 Hydrogen) แทน — ดูรายละเอียดท้ายรายงาน
 
 ---
 
@@ -83,7 +85,7 @@
 
 ## ข้อพบ
 
-### 🟡 S1 — logout ไม่ปิดแจ้งเตือนที่ค้างในถาด/หน้าจอล็อก
+### 🟡 S1 — logout ไม่ปิดแจ้งเตือนที่ค้างในถาด/หน้าจอล็อก **[ปิดแล้วที่ `599870f`]**
 - ที่: `src/components/push/push-client.ts:61-75` (`unsubscribeBestEffort` — มีแค่ `unsubscribe()` ไม่มี `reg.getNotifications()` → `n.close()`) · เรียกจาก `AccountActions.tsx:25`, `DeleteAccountSheet.tsx:43`
 - ทำซ้ำ: เครื่องที่ใช้ร่วมกัน · A เปิดแจ้งเตือน (ค่าปริยาย D2 = `full`) → ได้ push "ย้ายนัด <ชื่อนัด> · <ชื่อกลุ่ม>" ยังไม่แตะ → A กดออกจากระบบ → ข้อความของ A ยังอยู่ในถาด/หน้าจอล็อกให้คนถัดไปเห็น และแตะแล้วเปิด `/appointments/<id>` (ได้หน้า login/404 — ไม่รั่วเพิ่ม แต่ชื่อนัด/กลุ่มเห็นแล้ว)
 - ความรุนแรงกลาง-ต่ำ: ไม่ข้ามสิทธิ์เซิร์ฟเวอร์ · เป็นข้อมูลที่ส่งถึงเจ้าของเองแล้ว · แต่ค่าปริยาย `full` ทำให้ชื่อนัด/กลุ่มค้าง
@@ -93,10 +95,10 @@
 - `dispatch.ts:68-80`: `loadPushSendContext` อ่าน endpoint/คีย์ แล้ว `await staleReason` + `sendPush` (สูงสุด 10 วิ) · ถ้าในช่วงนี้ B ลงทะเบียน endpoint เดียวกัน (A เพิ่ง logout บนเครื่องเดียวกัน) ข้อความของ A ที่จองไว้แล้วอาจถึงเครื่องนั้น 1 ข้อความ
 - เครื่องเดียวกับที่ A เพิ่งใช้ · หน้าต่างเป็นมิลลิวินาที–วินาที · ยอมรับได้ · ไม่ต้องแก้ (บันทึกไว้)
 
-### 🟢 S3 — ไม่ตรวจ endpoint ซ้ำตอนส่ง
+### 🟢 S3 — ไม่ตรวจ endpoint ซ้ำตอนส่ง **[ปิดแล้วที่ `a8aad74`]**
 - `client.ts:109` ส่งตามค่าในฐาน (ตรวจตอนรับแล้ว) · ถ้าวันหน้าตัดโฮสต์ออกจาก allowlist แถวเดิมยังถูกส่งจนกว่าจะหาย · defense-in-depth: เรียก `isAllowedPushHost(new URL(endpoint).hostname)` ใน `sendPush` แล้ว dead `PUSH_HOST` — เสนอ ไม่บังคับ
 
-### 🟢 S4 — คีย์ VAPID ทดสอบอยู่ใน repo สาธารณะ
+### 🟢 S4 — คีย์ VAPID ทดสอบอยู่ใน repo สาธารณะ **[ปิดแล้วที่ `a8aad74`]**
 - `tests/e2e/support/env.ts:17-21` ใช้เฉพาะ e2e และมีคำเตือนแล้ว · ถ้ามีใครคัดไปตั้งใน Vercel ผิด คนอื่นจะปลอม JWT ของเราได้ · เสนอ: `deployedEnvSchema` ปฏิเสธ public key ค่านี้ (หรือ ops checklist ใน `docs/OPERATIONS.md` ส่วน L ย้ำ "สร้างคู่ใหม่เท่านั้น") — ไม่บล็อก
 
 ### 🟢 S5 — ผู้ใช้คนถัดไปบนเครื่องเดียวกันถูกลงทะเบียนอัตโนมัติ
@@ -126,3 +128,38 @@ node run.mts (สำเนา endpoint.ts ใน scratch) → 25 กรณี: �
 - e2e `tests/e2e/web-push.spec.ts` — ไม่ได้รันในเครื่อง Windows นี้ (ดูผล CI)
 - การรับ push จริงบน iPhone/Android และโฮสต์ endpoint จริงของ FCM/Firefox/Edge — ต้องทำใน D7 บน preview
 - พฤติกรรม `redirect: 'manual'` บน runtime ของ Vercel จริง (อ่านโค้ด + เทสต์ด้วย fetch ที่ inject เท่านั้น)
+
+---
+
+## ตรวจซ้ำส่วนแก้ท้ายรอบ (`git diff d399c8f..HEAD` · ถึง `a8aad74`)
+
+- ผู้ตรวจซ้ำ: `security` (อิสระ · Antigravity · Gemini 4 Hydrogen — คนละเครื่องมือ/คนละโมเดลกับผู้ทำเดิม และคนละโมเดลกับรอบตรวจเต็ม)
+- หมายเหตุ: **Claude `security` (Claude Opus 5.5) ตรวจเต็มรอบที่ `5b444fb` แล้ว และ boss ยกเว้นให้ตรวจส่วนแก้ท้ายรอบด้วย Antigravity ข้ามโมเดลแทน**
+- ขอบเขต: 2026-12-09 · commit `599870f` (`frontend`) และ `a8aad74` (`platform`) · เทียบ S1, S3, S4 ในรายงานนี้
+- **Verdict รอบซ้ำ: ผ่าน** (0 ข้อพบใหม่)
+
+### ผลตรวจรายจุด (📖✅)
+1. **S1 (`src/components/push/push-client.ts:61-76`, `tests/ui/push-signout.test.ts`) — ✅ ปิดแล้ว:**
+   - `unsubscribeBestEffort(timeoutMs = 1500)` เรียก `await reg?.getNotifications().then((list) => list.forEach((n) => n.close())).catch(() => undefined)` ก่อน `getSubscription()` และ `unsubscribe()` ภายใน `Promise.race` เดิม (timeout 1.5 วิ ไม่บล็อกการออก)
+   - ผู้เรียกทั้งหมด (`src/components/auth/AccountActions.tsx:25` สำหรับ logout / logout-all / `onAuthLost` และ `src/components/account/DeleteAccountSheet.tsx:43` สำหรับ delete account / `authLost`) ผ่านเส้นทางนี้ทั้งหมด · ไม่มีการส่งข้อมูลหรือ log ค่าลับ
+   - `tests/ui/push-signout.test.ts` (4 กรณี: ปิดแจ้งเตือน+unsubscribe, `getNotifications` reject ยัง unsubscribe ต่อ, ไม่มี serviceWorker/registration, และค้างไม่เกิน timeout) ผ่านจริง
+2. **S3 (`src/lib/integrations/push/client.ts:89-96`, `tests/notifications/web-push.test.ts:235-251`) — ✅ ปิดแล้ว:**
+   - `sendPush()` เรียก `checkPushEndpoint(target.endpoint)` ก่อน `generateRequestDetails()` และ `pushFetch()` · ถ้า `!checked.ok` คืน `{ outcome: 'dead', code: 'PUSH_HOST' }` ทันที (ไม่ยิงเครือข่ายเด็ดขาด) และส่งต่อ `checked.url.origin` / `checked.url.href` แทนสตริงดิบ (ตรวจครบทั้ง allowlist, https, no userinfo, default port, no fragment, canonical `url.href === raw`)
+   - ไล่ผู้เรียกทั้งหมด (`git grep sendPush`): มีเพียง `src/lib/integrations/push/dispatch.ts:79` (ลง `status: 'dead'`, `last_error: 'PUSH_HOST'`, log เฉพาะตัวเลขรวม) และ `src/lib/data/services/push.ts:157` (`sendMyTestPush` นับ `failed += 1` คืน `{ sent: 0, failed: 1 }` ไม่คืน endpoint/เหตุผลภายในให้ client)
+   - `tests/notifications/web-push.test.ts` กรณี `S3` จำลองค่า `endpoint` นอก allowlist/ผิดรูปใน DB ทั้ง `dispatch()` และ `POST /api/me/push/test` → `push.calls` = 0, outbox = `dead` (`PUSH_HOST`) ผ่านจริง
+3. **S4 (`src/lib/shared/env.ts:87-91,153-158`, `tests/platform/env.test.ts:243-263`) — ✅ ปิดแล้ว:**
+   - `E2E_TEST_VAPID_PUBLIC_KEY_BYTES` ตรงกับ `E2E_VAPID.publicKey` (`tests/e2e/support/env.ts:18`) แบบไบต์ต่อไบต์ (ไม่มี private key ใน `src/`)
+   - `deployedEnvSchema` (`VERCEL_ENV` = `preview` | `production`) ปฏิเสธเมื่อ `decodeBase64Url(env.VAPID_PUBLIC_KEY)` เท่ากับ `E2E_TEST_VAPID_PUBLIC_KEY_BYTES` โดยโยน `EnvError` ระบุเฉพาะชื่อตัวแปร `VAPID_PUBLIC_KEY` (ไม่พิมพ์ค่าคีย์ใน `message`) · คู่กับ `vapidIssues` ที่ตรวจ ECDH keypair จึงกันการใช้คู่คีย์ e2e บน preview/production ได้ครบ โดยไม่กระทบ `dev`/`test` (`baseEnvSchema`)
+   - `tests/platform/env.test.ts` กรณี `S4` ทดสอบทั้ง `preview` และ `production` และยืนยันไม่รั่วคีย์ใน `EnvError.message` ผ่านจริง
+
+### คำสั่งที่รันในรอบตรวจซ้ำ (เครื่อง Windows)
+```
+npm run lint                                               → ผ่าน (EXIT=0)
+npm run typecheck                                          → ผ่าน (EXIT=0)
+bash <(tr -d '\r' < .github/scripts/check-env-example.sh) .env.example → ผ่าน (EXIT=0)
+npx vitest run tests/notifications tests/security tests/platform/env.test.ts tests/ui/push-model.test.ts tests/ui/push-render.test.ts tests/ui/push-signout.test.ts tests/ui/push-sw.test.ts tests/auth/must-change-pin.test.ts tests/i18n/push-messages.test.ts tests/ops/headers.test.ts tests/ops/docs-sync.test.ts tests/ops/operations-doc.test.ts --reporter=agent
+→ Test Files 24 passed (24) · Tests 715 passed | 1 skipped (716) · 74.27s · EXIT=0
+```
+
+### สิ่งที่ไม่ได้รันซ้ำหลัง `d399c8f`
+- Playwright E2E `tests/e2e/web-push.spec.ts` / `npm run build` (ไม่ได้รันซ้ำในเครื่อง Windows นี้ — ดูผล CI) · การทดสอบบนเครื่องจริง (D7) ยังเป็นขั้นของ boss บน preview
