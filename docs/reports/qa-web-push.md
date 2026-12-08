@@ -85,7 +85,7 @@ build ใน worktree แล้ว `next start` พอร์ต 3187 โดย *
 - เอกสารตรงของจริง: README (บูลเล็ต Web Push) · CHANGELOG [Unreleased] เสนอ v1.4.0 · `.env.example` · OPERATIONS ส่วน L (ลำดับ ก่อน merge ตรง contract §3/§6; health `push`) · ARCHITECTURE (ตาราง/route/env/cron/rate limit) · ADR 0018 Accepted · quickstart-th.html ปรับแล้ว — ตรงกับโค้ดที่อ่าน
 
 ## ข้อสังเกต (🟢 ไม่บังคับ ไม่ใช่ Blocker)
-1. (🟢) `src/components/push/PushSection.tsx` — `<p className="push-note" role="status">` ถูกซ่อนด้วย `display:none` เมื่อว่าง (`push.css` `.push-note:empty`) แล้วโผล่ตอนมีข้อความ: live region ที่สลับ display อาจไม่ถูกประกาศโดย screen reader บางตัว · e2e ตรวจข้อความแสดงผลได้ถูกต้อง · ทางแก้ถ้าจะทำ: ใช้ `visibility`/คงองค์ประกอบไว้แล้วแสดงด้วยพื้นหลัง/ขนาดแทน
+1. (🟢) **[ปิดแล้วที่ `599870f`]** `src/components/push/PushSection.tsx` — `<p className="push-note" role="status">` ถูกซ่อนด้วย `display:none` เมื่อว่าง (`push.css` `.push-note:empty`) แล้วโผล่ตอนมีข้อความ: live region ที่สลับ display อาจไม่ถูกประกาศโดย screen reader บางตัว · e2e ตรวจข้อความแสดงผลได้ถูกต้อง · ทางแก้ถ้าจะทำ: ใช้ `visibility`/คงองค์ประกอบไว้แล้วแสดงด้วยพื้นหลัง/ขนาดแทน *(แก้แล้วใน `599870f` ด้วย visually-hidden ใน `.push-note:empty`)*
 2. (🟢) `PushProvider.disable` ปิดทับค่า `server` จาก closure (ใช้เป็น fallback เมื่อ `reload()` ล้ม) — ถูกต้องและปลอดภัยเพราะ fallback เท่านั้น ไม่ใช่บั๊ก
 3. (ข้อมูล) allowlist โฮสต์ push service (`endpoint.ts`) ผู้ทำระบุเองว่าต้องยืนยันกับ endpoint จริงบน preview — ถ้า iPhone/Android ได้โฮสต์นอกรายการ `PUT` จะ 400 → ผู้ใช้เห็น "เปิดแจ้งเตือนไม่สำเร็จ" · เป็นรายการในขั้นทดสอบมือ D7 ของ boss
 
@@ -94,3 +94,41 @@ build ใน worktree แล้ว `next start` พอร์ต 3187 โดย *
 - Lighthouse / CI บน Linux Node 24 / H5 (e2e เขียว 2 รอบ) — ผลจริงดูจาก CI
 - ไม่ได้ลองรับ push จริงผ่าน push service (ไม่มีเครือข่ายภายนอก/ไม่มีเครื่องจริง) — ตรวจ dispatcher ด้วย push service จำลองของเทสต์ผู้ทำ
 - e2e รอบเดียว ไม่ได้รันซ้ำตรวจ flaky
+
+---
+
+## ตรวจซ้ำส่วนแก้ท้ายรอบ (`git diff d399c8f..HEAD` · `599870f` + `a8aad74`)
+
+> ผู้ตรวจซ้ำ: `qa` (อิสระ · Antigravity · Gemini 4 Hydrogen — คนละโมเดลกับรอบตรวจเต็มและตรวจเฉพาะส่วนแก้เพิ่มต่อจาก `d399c8f`) · ตรวจ 2026-12-09
+> หมายเหตุ: **Claude `security` (Claude Opus 5.5) ตรวจเต็มรอบที่ `5b444fb` แล้ว และ boss ยกเว้นให้ตรวจส่วนแก้ท้ายรอบ (`d399c8f..HEAD`) ด้วย Antigravity ข้ามโมเดลแทน** (ดูผลด้าน security ใน `docs/reports/security-web-push.md`)
+
+### Verdict รอบซ้ำ: ผ่าน
+ไม่พบ Blocker · ไม่ต้องแก้โค้ดเพิ่ม · `ข้อสังเกต 1` และข้อพบด้าน security (`S1`, `S3`, `S4`) ปิดครบตามโค้ดและเทสต์ · lint / typecheck / style literals / env-example / contrast / db:check / ชุดเทสต์ที่เกี่ยวข้อง 24 ไฟล์ (715 passed, 1 skipped) ผ่านทั้งหมด
+
+### ผลตรวจรายจุด (QA + Code review)
+1. **ข้อสังเกต 1 — `.push-note:empty` (`src/components/push/push.css:25-26`, `src/components/push/PushSection.tsx:190-192`):**
+   - เปลี่ยนจาก `display: none` เป็น `position: absolute; width: var(--border); height: var(--border); padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;` (รูปแบบเดียวกับ `.sr-only` ใน `src/app/globals.css:110` บวก `padding: 0` เพื่อทับ padding ของ `.push-note` และใช้ `var(--border)` ไม่ฝ่ากฎ style literals)
+   - `<p className="push-note" role="status" data-testid="me-push-note">` คืน `null` เมื่อ `note === null` จึงไม่มีช่องว่างภายใน element (`:empty` ทำงาน) คงอยู่ใน a11y tree ตลอดเวลา และไม่เพิ่มช่องว่างแถวใน `.settings` grid
+2. **S1 — ปิดแจ้งเตือนค้างในถาดเมื่อออกจากระบบ (`src/components/push/push-client.ts:61-76`, `tests/ui/push-signout.test.ts`):**
+   - `unsubscribeBestEffort(timeoutMs = 1500)` เรียก `reg?.getNotifications().then((list) => list.forEach((n) => n.close())).catch(() => undefined)` ก่อน `getSubscription()` / `unsubscribe()` ภายใต้ timeout เดิม · ผู้เรียกทุกจุด (`AccountActions.tsx:25`, `DeleteAccountSheet.tsx:43`) ใช้ฟังก์ชันนี้ · เทสต์ใหม่ 4 กรณี (ปิดแจ้งเตือน+unsubscribe, `getNotifications` reject, ไม่มี worker/registration, timeout ไม่บล็อก) ผ่านจริง
+3. **S3 — ตรวจ endpoint ซ้ำตอนส่ง (`src/lib/integrations/push/client.ts:89-96`, `tests/notifications/web-push.test.ts:235-251`):**
+   - `sendPush()` เรียก `checkPushEndpoint(target.endpoint)` ก่อนสร้าง request/ยิง `pushFetch()` → ไม่ผ่านคืน `{ outcome: 'dead', code: 'PUSH_HOST' }` ทันที ใช้ `checked.url.origin` / `checked.url.href` แทนสตริงดิบ · `dispatch.ts` ลง `dead` (`PUSH_HOST`) และ `services/push.ts` นับ `failed` · เทสต์จำลอง endpoint ผิดรูป/นอก allowlist ใน DB ทั้ง `dispatch()` และ `/api/me/push/test` ผ่านจริง
+4. **S4 — ปฏิเสธคีย์ทดสอบ e2e บน deployed (`src/lib/shared/env.ts:87-91,153-158`, `tests/platform/env.test.ts:243-263`):**
+   - `deployedEnvSchema` เทียบ `decodeBase64Url(env.VAPID_PUBLIC_KEY)` กับ `E2E_TEST_VAPID_PUBLIC_KEY_BYTES` (ตรงกับ `tests/e2e/support/env.ts:18` · ไม่มี private key ใน `src/`) และโยน `EnvError` ระบุชื่อตัวแปร `VAPID_PUBLIC_KEY` (ไม่มีค่าคีย์ใน error) สำหรับ `VERCEL_ENV` = `preview` | `production` · dev/test ยังใช้ได้ปกติ · เทสต์ `S4` ผ่านจริง
+5. **วินัย git / ขอบเขต:**
+   - commit `599870f` (`frontend`) และ `a8aad74` (`platform`) ใช้อีเมล `309017158+ieatbaozi-stack@users.noreply.github.com` และ trailer `Co-Authored-By: Gemini 4 Hydrogen <noreply@google.com>` · แตะเฉพาะไฟล์ในบทบาท + เทสต์ของงานนั้นตามกฎ 3 (และ `9a5b404` อัปเดตรายงาน `security-web-push.md` โดย `security`)
+
+### คำสั่งที่รันซ้ำในเครื่อง Windows (หลัง `a8aad74`)
+| รายการ | คำสั่ง | ผล |
+|---|---|---|
+| lint | `npm run lint` | ผ่าน (0 error/warning · `EXIT=0`) |
+| style literals | `bash <(tr -d '\r' < .github/scripts/check-style-literals.sh) src` | ผ่าน (ไม่มี hex/px นอก tokens · `EXIT=0`) |
+| env example | `bash <(tr -d '\r' < .github/scripts/check-env-example.sh) .env.example` | ผ่าน (`EXIT=0`) |
+| typecheck | `npm run typecheck` | ผ่าน (`EXIT=0`) |
+| contrast | `npm run contrast` | ผ่าน (330 คู่ · ไม่ผ่าน 0 · ต่ำสุด 4.54:1 · `EXIT=0`) |
+| migration check | `npm run db:check` | ผ่าน ("Everything's fine" · `EXIT=0`) |
+| unit/integration ที่เกี่ยวข้อง | `npx vitest run tests/notifications tests/security tests/platform/env.test.ts tests/ui/push-model.test.ts tests/ui/push-render.test.ts tests/ui/push-signout.test.ts tests/ui/push-sw.test.ts tests/auth/must-change-pin.test.ts tests/i18n/push-messages.test.ts tests/ops/headers.test.ts tests/ops/docs-sync.test.ts tests/ops/operations-doc.test.ts --reporter=agent` | **24 ไฟล์ผ่าน (24) · 715 tests passed \| 1 skipped (716)** (74.27s · `EXIT=0`) |
+
+### ตรวจไม่ได้ / ไม่ได้รันซ้ำในรอบหลัง `d399c8f`
+- `npm run build` และ Playwright E2E `tests/e2e/web-push.spec.ts` บนโค้ดหลัง `d399c8f` (ไม่ได้รันซ้ำในรอบนี้ — ตรวจผลจริงจาก CI)
+- การอ่านประกาศ live region ด้วย screen reader จริง และข้อ 10 ของ ADR (D7: ทดสอบมือบนเครื่องจริงของ boss บน preview)
