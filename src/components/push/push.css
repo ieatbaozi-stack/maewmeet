@@ -22,7 +22,8 @@
 }
 
 .push-preview { margin-top: 0; }
-.push-note:empty { display: none; }
+/* live region ต้องอยู่ใน a11y tree เสมอ (display:none อาจไม่ประกาศ) → ตอนว่างซ่อนแบบ visually-hidden และออกจาก grid (ไม่เพิ่มช่องว่าง) */
+.push-note:empty { position: absolute; width: var(--border); height: var(--border); padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .push-note { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--free-ink); background: var(--free); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); }
 
 .push-devices ul { margin: 0; padding: 0; list-style: none; display: grid; }

@@ -55,13 +55,15 @@ export function putSubscription(sub: PushSubscription): Promise<RawResult<unknow
 }
 
 /**
- * ออกจากระบบ: ยกเลิก subscription ของเบราว์เซอร์แบบ best-effort — มี timeout สั้น ไม่บล็อกการออก (ADR 0018 §2)
+ * ออกจากระบบ: ปิดแจ้งเตือนที่ค้างในถาด + ยกเลิก subscription ของเบราว์เซอร์แบบ best-effort — มี timeout สั้น ไม่บล็อกการออก (ADR 0018 §2)
  * เซิร์ฟเวอร์ลบแถวเองด้วย cascade ของ session อยู่แล้ว · ไม่มี service worker/ไม่มี subscription = จบทันที
  */
 export async function unsubscribeBestEffort(timeoutMs = 1500): Promise<void> {
   const work = (async () => {
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
     const reg = await navigator.serviceWorker.getRegistration("/");
+    // S1: ปิดแจ้งเตือนที่ยังค้างในถาดของเครื่องก่อน (ข้อความของบัญชีเดิมต้องไม่ค้างหลังออกจากระบบ) — ล้มก็ไม่กระทบขั้นถัดไป
+    await reg?.getNotifications().then((list) => list.forEach((n) => n.close())).catch(() => undefined);
     const sub = await reg?.pushManager?.getSubscription();
     await sub?.unsubscribe();
   })().catch(() => undefined);
