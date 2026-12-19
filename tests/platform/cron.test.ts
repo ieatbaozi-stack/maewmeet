@@ -195,6 +195,7 @@ describe('GET /api/cron/daily', () => {
       oldBusyBlocks: 1,
       oldBusyRoutines: 0, // R14
       oldLineOutbox: 0,
+      deadPushSubscriptions: 0, // Web Push (ADR 0018 §5)
       staleLineLinkCodes: 0,
     });
     expect(await heartbeats()).toEqual([{ source: 'vercel-cron', lastAt: NOW }]);

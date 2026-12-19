@@ -1963,7 +1963,7 @@
     "eyebrow": "maewmeet",
     "title": "Privacy",
     "draft": "This page explains, based on how the app actually works, what we keep and how we use it. It isn’t a legal document.",
-    "updated": "Last updated 15 Nov 2026",
+    "updated": "Last updated 8 Dec 2026",
     "back": "Back",
     "intro": "maewmeet is an app for making plans with friends. It keeps only what it needs to work, shows no ads, and never sells or shares your data for marketing.",
     "collect": {
@@ -2019,6 +2019,13 @@
       "title": "Messages on LINE",
       "body": "If you connect LINE, we send pre-plan reminders, and a message if a plan you said you’re going to is cancelled, there through LINE’s service. They contain only the plan title, date and time, group name and a link to the plan, and go only to you. No place, details or member names are sent. We keep your LINE user ID for this. You can disconnect any time from the Me tab. If you haven’t connected, nothing is sent to LINE."
     },
+    "push": {
+      "title": "Alerts on your device",
+      "collect": "If you turn on alerts on a device, we keep the delivery address that device’s browser gives us (the endpoint) and the device’s encryption keys, tied to your sign-in. They’re used only to send alerts to that device. We also note when we last sent one, to keep the system healthy.",
+      "service": "Alerts travel through the notification service run by the browser or OS maker, such as Apple, Google or Mozilla, encrypted all the way to your device. Those services can’t read them. They only see which device a message is for, when it was sent and how big it is. An alert has the plan title, time and group name, like the LINE messages, and may include the name of the friend who made the change. It never includes the place, plan details, a PIN or an invite code.",
+      "lock": "Alerts can appear on your lock screen, where people nearby may see them. If that’s a problem, turn on “Hide details on the lock screen” in the Me tab, or change the preview setting on your device.",
+      "removal": "Turn alerts off, sign out (this device or all), change your PIN (other devices are signed out), or have your account suspended or deleted, and that device’s data is deleted right away. Devices that go unused, or that the service reports as gone, are removed automatically, and send history older than 90 days is deleted. If you never turn alerts on, nothing is stored or sent."
+    },
     "guest": {
       "title": "Guests with an invite link",
       "preview": "Anyone who opens an invite link sees only the plan’s title, date, time and place, the group’s name, who invited them, and how many people are going or might go.",
@@ -2026,6 +2033,175 @@
       "members": "Group members see a guest’s display name, the “with …” tag and the guest’s reply.",
       "retention": "Invite links that expired or were turned off are deleted after 30 days. When a guest leaves a plan or deletes their account, that guest’s data is cleared too."
     }
+  },
+  "push": {
+    "hidden": {
+      "title": "maewmeet",
+      "body": "You have a new notification. Open the app to see it."
+    },
+    "fallback": {
+      "title": "maewmeet",
+      "body": "You have a new notification"
+    },
+    "test": {
+      "title": "maewmeet",
+      "body": "It works! This device is ready for alerts."
+    },
+    "group": {
+      "invite": {
+        "received": {
+          "title": "Group invite",
+          "body": "{inviterName} invited you to “{groupName}”"
+        },
+        "accepted": {
+          "title": "Invite accepted",
+          "body": "{inviteeName} joined “{groupName}”"
+        },
+        "declined": {
+          "title": "Invite declined",
+          "body": "{inviteeName} declined your invite to “{groupName}”"
+        }
+      },
+      "member": {
+        "joined": {
+          "title": "New member",
+          "body": "{memberName} joined “{groupName}”"
+        },
+        "left": {
+          "title": "Someone left",
+          "body": "{memberName} left “{groupName}”"
+        },
+        "removed": {
+          "title": "You’re out of a group",
+          "body": "You’re no longer in “{groupName}”"
+        },
+        "role_changed": {
+          "title": "Your role changed",
+          "body": "{role, select, admin {You’re now an admin of “{groupName}”} moderator {You’re now a moderator in “{groupName}”} other {You’re now a regular member of “{groupName}”}}"
+        }
+      },
+      "restored": {
+        "title": "Group restored",
+        "body": "“{groupName}” is back in your groups"
+      }
+    },
+    "appointment": {
+      "created": {
+        "title": "New plan",
+        "body": "{title} · {when} · “{groupName}”"
+      },
+      "reminder_1d": {
+        "title": "Coming up",
+        "body": "{title} · {when} · “{groupName}”"
+      },
+      "reminder_1h": {
+        "title": "Starting soon",
+        "body": "{title} · {when} · “{groupName}”"
+      },
+      "rsvp_nudge": {
+        "title": "Are you in?",
+        "body": "{title} · {when} · “{groupName}”"
+      },
+      "cancelled": {
+        "title": "Plan cancelled",
+        "body": "{actorName} cancelled {title} ({when}) in “{groupName}”"
+      },
+      "updated": {
+        "title": "Plan changed",
+        "body": "{changes, select, time {{actorName} moved {title} to {when} · “{groupName}”} place {{actorName} changed the place for {title} ({when}) · “{groupName}”} other {{actorName} changed the time and place: {title} is now {when} · “{groupName}”}}"
+      },
+      "rsvp_changed": {
+        "title": "New reply",
+        "body": "{response, select, going {{responderName} is going to {title} ({when}) · “{groupName}”} maybe {{responderName} might go to {title} ({when}) · “{groupName}”} other {{responderName} can’t make {title} ({when}) · “{groupName}”}}"
+      },
+      "guest": {
+        "updated": {
+          "title": "Plan changed",
+          "body": "{changes, select, time {{title} is now {when}} place {Place changed for {title} ({when})} other {Time and place changed: {title} is now {when}}}"
+        },
+        "cancelled": {
+          "title": "Plan cancelled",
+          "body": "{title} ({when}) was cancelled"
+        },
+        "removed": {
+          "title": "Removed from a plan",
+          "body": "You’re no longer in {title} ({when})"
+        }
+      }
+    },
+    "pin_reset": {
+      "approved": {
+        "title": "PIN reset approved",
+        "body": "You can set a new PIN until {expiresAt}"
+      },
+      "cancelled_by_login": {
+        "title": "PIN reset cancelled",
+        "body": "You signed in with your current PIN. If you didn’t ask for the reset, change your PIN."
+      }
+    }
+  },
+  "pushCard": {
+    "title": "Alerts on this device",
+    "lead": "Get bell notifications as pop-ups on your screen, even when the app is closed or your phone is locked. This only turns them on for this device.",
+    "enable": "Turn on alerts on this device",
+    "enabling": "Turning on…",
+    "disable": "Turn off alerts on this device",
+    "disabling": "Turning off…",
+    "test": "Send a test",
+    "testing": "Sending…",
+    "testSent": "Sent. Look at the top of your screen.",
+    "status": {
+      "label": "Status on this device",
+      "on": "On",
+      "off": "Off",
+      "blocked": "Blocked in device settings",
+      "unsupported": "Not supported on this device"
+    },
+    "blocked": {
+      "title": "Alerts are blocked",
+      "body": "The app can’t ask again by itself. Allow alerts in your device settings, then come back here.",
+      "ios": "iPhone: Settings → Notifications → maewmeet → turn on “Allow Notifications”",
+      "android": "Android: tap the lock icon next to the web address → Permissions → Notifications → Allow (or Settings → Apps → maewmeet → Notifications)"
+    },
+    "install": {
+      "title": "On iPhone, add maewmeet to your Home Screen first",
+      "lead": "iPhone only delivers web alerts to apps opened from the Home Screen (iOS 16.4 or later). You only need to do this once.",
+      "step1": "Open this page in Safari.",
+      "step2": "Tap the Share button (the square with an arrow pointing up) in the bottom bar.",
+      "step3": "Scroll down and tap “Add to Home Screen”, then tap “Add”.",
+      "step4": "Close Safari and open maewmeet from its Home Screen icon. Go to the Me tab and tap “Turn on alerts on this device”."
+    },
+    "unsupported": {
+      "title": "Not supported on this device",
+      "body": "This browser can’t receive web alerts yet. Try Chrome on Android, or Safari on iPhone (iOS 16.4 or later). The in-app bell and LINE keep working as usual."
+    },
+    "devices": {
+      "title": "Devices getting alerts",
+      "thisDevice": "This device",
+      "otherDevice": "Another device",
+      "added": "Turned on {date}",
+      "remove": "Remove",
+      "removeAria": "Remove the device turned on {date}",
+      "removed": "Device removed",
+      "empty": "No devices have alerts turned on yet."
+    },
+    "preview": {
+      "title": "Hide details on the lock screen",
+      "hint": "When on, the lock screen only says “new notification”, with no plan title, group name or friend’s name. Applies to all your devices."
+    },
+    "overlap": "If you turn on both LINE and device alerts, some things may pop up twice. Keep on whichever you actually use.",
+    "signOutNote": "When you sign out, this device stops getting alerts for this account.",
+    "error": {
+      "generic": "That didn’t work. Please try again in a moment.",
+      "subscribe": "Couldn’t turn on alerts. Try again, and if it still fails, close the app and reopen it."
+    }
+  },
+  "pushPrompt": {
+    "aria": "Turn on alerts",
+    "text": "Turn on alerts on this device so you never miss a plan or group news.",
+    "enable": "Turn on alerts",
+    "dismiss": "No thanks",
+    "dismissAria": "Close this banner and don’t ask again"
   },
   "onboarding": {
     "intro": {

@@ -120,6 +120,12 @@ export const ROUTE_MANIFEST = [
   { method: 'PUT', path: '/api/appointments/:id/guest/rsvp', action: 'appointment.guest.rsvp', auth: 'actor', owner: 'platform' },
   { method: 'GET', path: '/api/appointments/:id/guest/calendar.ics', action: 'appointment.guest.view', auth: 'actor', owner: 'platform' },
   { method: 'DELETE', path: '/api/appointments/:id/guests/:uid', action: 'appointment.guest.remove', auth: 'actor', owner: 'platform' },
+  // ── Web Push (Platform · ADR 0018 §3) — ของตัวเองเสมอ (userId จาก session) ──
+  { method: 'GET', path: '/api/me/push', action: 'self.read', auth: 'actor', owner: 'platform' },
+  { method: 'PATCH', path: '/api/me/push', action: 'self.update', auth: 'actor', owner: 'platform' },
+  { method: 'PUT', path: '/api/me/push/subscription', action: 'self.update', auth: 'actor', owner: 'platform' },
+  { method: 'DELETE', path: '/api/me/push/subscription/:id', action: 'self.update', auth: 'actor', owner: 'platform' },
+  { method: 'POST', path: '/api/me/push/test', action: 'self.update', auth: 'actor', owner: 'platform' },
 ] as const satisfies readonly ManifestEntry[];
 
 export function findRoute(method: string, path: string): ManifestEntry | undefined {

@@ -32,6 +32,8 @@ const SAMPLE_BODY: Record<string, unknown> = {
   'POST /api/share/join': { token: 'abcdefghijklmnopqrstuv' }, // R18 §S
   'PUT /api/appointments/:id/guest/rsvp': { response: 'going' }, // R18 §S
   'PUT /api/me/current-group': { gid: '00000000-0000-4000-8000-000000000001' }, // R6D G1
+  'PATCH /api/me/push': { preview: 'hidden' }, // Web Push D2 (ADR 0018)
+  'PUT /api/me/push/subscription': { endpoint: 'https://web.push.apple.com/x', keys: { p256dh: 'p', auth: 'a' } }, // Web Push (ADR 0018 §3)
   'POST /api/auth/signup': { username: 'new_person', displayName: 'N', pin: '482915', pinConfirm: '482915' },
   'POST /api/auth/login': { username: 'someone', pin: '482915' },
   'POST /api/auth/pin-reset': { username: 'someone' },

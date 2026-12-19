@@ -21,6 +21,8 @@ const SECTIONS = [
   { key: "guest", items: ["preview", "joined", "members", "retention"] },
   { key: "places", items: ["links", "noTracking"] },
   { key: "line", items: ["body"] },
+  // Web Push (ADR 0018 · WEB_PUSH_UI §5): แจ้งเตือนบนเครื่อง — ต่อจากส่วน LINE
+  { key: "push", items: ["collect", "service", "lock", "removal"] },
   { key: "calendar", items: ["body", "import"] },
   { key: "retention", items: ["busy", "notifications", "sessions", "security", "groups", "providers", "line"] },
   { key: "delete", items: ["how", "removed", "kept", "noRestore"] },

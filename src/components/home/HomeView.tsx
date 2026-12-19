@@ -7,6 +7,7 @@ import { FlashNotice } from "@/components/groups/Notice";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { InstallHint } from "./InstallHint";
 import { IntroCard } from "./IntroCard";
+import { PushPrompt } from "@/components/push/PushPrompt";
 import { GroupIcon } from "@/components/icons/GroupIcon";
 import { Icon, type IconName } from "@/components/icons/Icon";
 import { format, type CalendarLocale } from "@/lib/calendar";
@@ -207,6 +208,7 @@ export function HomeView({ initial, initialNowMs }: HomeViewProps) {
         <IntroCard />
         <FlashNotice />
         <InstallHint />
+        <PushPrompt />
         <div className="alert" role="alert" style={{ marginTop: "var(--space-4)" }} data-testid="home-error">
           <Icon name="circle-alert" />
           <div>
@@ -228,6 +230,7 @@ export function HomeView({ initial, initialNowMs }: HomeViewProps) {
         <IntroCard />
         <FlashNotice />
         <InstallHint />
+        <PushPrompt />
         <div data-testid="home-nogroup">
           <EmptyState
             pose="tea"
@@ -253,6 +256,7 @@ export function HomeView({ initial, initialNowMs }: HomeViewProps) {
         <IntroCard />
         <FlashNotice />
         <InstallHint />
+        <PushPrompt />
         <div data-testid="home-empty">
           <EmptyState
             pose="tea"
@@ -271,6 +275,7 @@ export function HomeView({ initial, initialNowMs }: HomeViewProps) {
       <IntroCard />
         <FlashNotice />
         <InstallHint />
+        <PushPrompt />
       <h1 className="h-section home-h">{t("home.nextUp")}</h1>
       <NextCard a={next} rsvp={rsvp} nowMs={nowMs} locale={locale} onChoose={request} />
       {later.length > 0 ? (

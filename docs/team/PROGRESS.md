@@ -1,53 +1,41 @@
 # PROGRESS — ความคืบหน้า maewmeet
 
 > ผู้ดูแล: `secretary` (อัปเดตทุกครั้งที่จบขั้นตอนสำคัญ) · รายละเอียด: [CHANGELOG.md](../../CHANGELOG.md) · งานถัดไป: [GitHub Issue #67](https://github.com/ieatbaozi-stack/maewmeet/issues/67) · [docs/NEXT_PHASE.md](../NEXT_PHASE.md)
-> อัปเดตล่าสุด: 2026-12-07 (เวลาไทย) · **รุ่นล่าสุดที่ออกแล้ว: v1.3.0** (ดูรายละเอียด tag/วันที่ใน `CHANGELOG.md`) · **โปรเจกต์ปิดรอบ R0–R18 · เข้าโหมดดูแล (maintenance mode)**
+> อัปเดตล่าสุด: 2026-12-19 (เวลาไทย) · **รุ่นล่าสุดที่ออกแล้ว: v1.3.0** (ดูรายละเอียด tag/วันที่ใน `CHANGELOG.md`) · **โปรเจกต์ปิดรอบ R0–R18 · เข้าโหมดดูแล (maintenance mode)**
 
 > **วิธีอ่านไฟล์นี้:** สถานะจริงอยู่ที่หัวข้อ **สถานะปัจจุบัน** และ **เหลือ** (ตรวจกับ git log, `gh`, CHANGELOG เมื่อ 2026-12-06) · ประวัติรอบเดิมทั้งหมดอยู่ใน [PROGRESS_ARCHIVE.md](PROGRESS_ARCHIVE.md) (คำต่อคำ)
 
-## สถานะปัจจุบัน — 2026-12-07 (v1.2.1 ออกแล้ว · รอบ Perf/UX รอ qa/security ก่อนเปิด PR · issue #67)
-- **รุ่นล่าสุดที่ออกแล้ว: v1.2.1** — PR #59 `fix/v1.2.1-cleanup` MERGED (`f22ade2`, merged 2026-11-29 UTC) → release commit `245e415` `chore(release): v1.2.1` → tag `v1.2.1` · CHANGELOG `[1.2.1] - 2026-11-30` · `package.json` = `1.2.1` (ตรวจด้วย git/gh แล้ว)
-- **PR #60** Dependabot `cross-spawn` 7.0.6 → 7.1.2 (dev) MERGED `66cfc4c` (2026-12-01)
-- **CI `main` run `46740891408`** (push `66cfc4c`) = **failure** จากเทสต์ไม่นิ่ง `tests/e2e/r6e-loading.spec.ts:155` (379 ms < 385 ms) ไม่เกี่ยวกับ dependency · ติดตามที่ [#64](https://github.com/ieatbaozi-stack/maewmeet/issues/64) · boss ตัดสินไม่รันซ้ำ (ประหยัดนาที) · **แก้แล้วใน PR #70 (ดูบรรทัดถัดไป)**
-- **PR #68** `docs/next-perf-backlog` MERGED `ee6153f` (2026-12-06) · branch ลบแล้ว (local+origin)
-- **repo เป็น Public แล้ว** (ตรวจ `gh repo view` 2026-12-06)
-- **นโยบาย Dependabot (boss ตัดสิน 2026-12-06):** security updates อัตโนมัติ (เฉพาะ security · รวมกลุ่ม) + **auto-merge patch/minor** เมื่อ required checks ผ่านครบ · major main รวบทำตอนต้นรอบงาน · agent ไม่ merge PR ของตัวเอง · งานที่ boss สั่งยัง boss review + merge เอง (กฎข้อ 10 · `docs/OPERATIONS.md`)
-- **PR #70** `fix/deps-ws-minimatch` MERGED `3ab17eb` (2026-12-06 00:40:57 UTC) — ปิด alert ws #9 + minimatch #7/#8 (`58a80ea`: ws 8.23.1 · override minimatch 11.0.10) และแก้เทสต์ไม่นิ่ง #64 (`c1c3635`) · main ปัจจุบัน = `3ab17eb`
-- **สถานะ (ตรวจ `gh api` 2026-12-07):** `automated-security-fixes` = **`enabled: true`** (เปิดคืนแล้ว · main รายงานเปิดหลัง merge #70) · `allow_auto_merge` / `delete_branch_on_merge` ตรวจล่าสุด 2026-12-06 · Vercel deploy จาก commit ที่ bot merge **ยังไม่ได้ยืนยัน** (ต้องดูหลัง Dependabot PR แรกที่ merge จริง)
-- **alert ค้าง: 0** (`gh api …/dependabot/alerts?state=open` ตรวจ 2026-12-07) · alert ที่ปิดแล้ว (fixed) 8 รายการ
-- **#64 เทสต์ไม่นิ่ง** (`r6e-loading.spec.ts:155`) — issue **CLOSED** (ตรวจ `gh issue view 64` 2026-12-07) · ผล CI ของ `3ab17eb` ยังไม่ได้ตรวจในรอบนี้
-- **PR #69** Dependabot `ws` 8.22.0 → 8.23.1 — CLOSED 2026-12-06 (ซ้ำกับ branch นี้) · branch ถูกลบแล้ว
-- **รุ่นที่ยืนยันบน prod ล่าสุด: v1.2.0** — boss ยืนยัน `/api/health = 1.2.0` (2026-11-29) · **v1.2.1 ยังไม่ได้จดว่ายืนยันบน prod** · รุ่นก่อนหน้าที่ยืนยันแล้ว: v1.1.1 (2026-11-25)
-- **รอบที่กำลังทำ: Perf/UX (ลื่นขึ้น/เร็วขึ้น)** — contract [PERF_UX_CONTRACT.md](../contracts/PERF_UX_CONTRACT.md) boss เห็นชอบ 2026-12-06 · branch `feat/perf-ux` จาก `main` `3ab17eb` · ยังไม่มี PR · ใบหลัก [GitHub Issue #67](https://github.com/ieatbaozi-stack/maewmeet/issues/67) (รายการย่อย #61–#66) · หน้าชี้ทาง [NEXT_PERF_BACKLOG.md](NEXT_PERF_BACKLOG.md) · รายละเอียดด้านล่าง
-- **เลขรุ่นในเอกสาร:** `package.json` = `1.2.1` · CHANGELOG `[1.2.1] - 2026-11-30` · บรรทัดนี้ตรงกับ `package.json` (เอกสารอื่นที่ยังเขียนเลขรุ่นเก่า ยังไม่ได้ไล่ตรวจในรอบนี้)
-- **ประวัติ:** สถานะก่อนหน้า (2026-11-29: รอบ v1.2.1 ผ่านผู้ตรวจอิสระ รอ merge) อยู่ใน [PROGRESS_ARCHIVE.md](PROGRESS_ARCHIVE.md)
+## สถานะปัจจุบัน — 2026-12-19 (v1.3.0 ออกแล้ว · รอบ Web Push บน `feat/web-push` พร้อมเปิด PR)
+- **รุ่นล่าสุดที่ออกแล้ว: v1.3.0** — tag `v1.3.0` → `79437e0` `chore(release): v1.3.0` · CHANGELOG `[1.3.0] - 2026-12-07` · `package.json` = `1.3.0` (ตรวจ `git tag` / `git log` / `package.json` 2026-12-19)
+- **main = `79437e0`** · PR #71 `feat/perf-ux` (Perf/UX + research Web Push) MERGED `e4f1a4e` (2026-12-07 09:18 UTC) → อยู่ใน v1.3.0 (ตรวจ `gh pr view 71`)
+- **prod `/api/health`:** main รายงานว่า = 1.3.0 แล้ว (ตรวจ 2026-12-07) · **secretary ยังไม่ได้ตรวจซ้ำ** (ยังไม่ยืนยันในรอบนี้)
+- **รุ่นที่ boss ทดสอบบนเครื่องจริงล่าสุด:** รอบ Perf/UX (iPhone) — "โดยรวมโอเค ยังไม่ไวขึ้นขนาดนั้น" (boss 2026-12-07)
+- **รอบที่กำลังทำ: Web Push (แจ้งเตือนบนมือถือ)** — branch `feat/web-push` จาก `main` `79437e0` (push ขึ้น `origin/feat/web-push` แล้ว) · contract [WEB_PUSH_CONTRACT.md](../contracts/WEB_PUSH_CONTRACT.md) boss เห็นชอบ 2026-12-08 · ADR [0018 Accepted](../adr/0018-web-push.md) (D1–D7 ตัดสินแล้ว) · เลขรุ่นที่เสนอ **v1.4.0** (MINOR)
+- **ระดับงาน B** (api + schema + ข้อมูลคน + session) · มี **migration `0008`** + **env ใหม่ 3 ค่า** (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) + dependency `web-push` · **qa** ([qa-web-push.md](../reports/qa-web-push.md)) และ **security** ([security-web-push.md](../reports/security-web-push.md)) ผ่านทั้งรอบเต็ม (Claude Opus 5.5) และรอบตรวจซ้ำส่วนแก้ท้ายรอบ (`599870f`, `a8aad74` · Antigravity ข้ามโมเดลตามที่ boss ยกเว้น)
+- **migration `0008`:** boss ตั้ง env Preview + รัน `npx drizzle-kit migrate` บนฐาน preview แล้ว (2026-12-19) · ฐาน prod ยังต้องรันก่อน merge · **boss ตัดสินใจข้ามการทดสอบมือบน preview (D7) และจะทดสอบบน production โดยตรงหลัง merge** (2026-12-19)
+- **ประวัติรอบก่อนหน้า:** ดู [PROGRESS_ARCHIVE.md](PROGRESS_ARCHIVE.md) และ [CHANGELOG.md](../../CHANGELOG.md)
 
-## รอบ Perf/UX (`feat/perf-ux`) — ยังไม่ merge (ตรวจ 2026-12-07)
-- **ทำแล้วบน branch** (24 commit เหนือ `main`: `git log --oneline main..feat/perf-ux`):
-  - **หน้าโหลดเป็นแมว (L1–L5):** แมวกลางจอ/ขนาดเล็กแทน skeleton, ข้อความ "กำลังโหลด" และเส้น progress · ลบ `NavProgress` / `SkeletonHold` / `nav-start` / `useMinSkeleton` แล้ว (เทสต์ `tests/ui/r16-ui.test.ts` ยืนยันว่าไม่มีใน `src`)
-  - **สลับหน้า:** ทดลอง `<ViewTransition>` (`f941d1e`) แล้วถอด (`a2b8042`) เพราะคลิก→เนื้อหาช้าลงราว +420 ms (ชุดแรก ~500–540 ms เทียบกับ ~85 ms ก่อนแก้) · แทนด้วย CSS fade + `NavPending` และไม่บล็อกการแสดงเนื้อหา
-  - **ลด DB round-trip:** batch/`Promise.all` ที่ `a5cc266`, `c6dd8b2`, `6f0cb6a` · ตัวอย่าง `/` 9→6 query · `/calendar` 9→6 · `/groups/[gid]` 10→7 · `GET …/calendar` 7→5 · รายละเอียดตารางใน [perf-ux-baseline.md](../reports/perf-ux-baseline.md)
-  - **แก้ React #419** (`d6f47f4`): หน้ากลุ่ม/นัดเรนเดอร์ not-found เองแทน `notFound()` ใต้ `loading.tsx`
-  - **Web Push (research เท่านั้น):** [WEB_PUSH.md](../research/WEB_PUSH.md) + ร่าง [ADR 0018 (Proposed)](../research/ADR_0018_WEB_PUSH_PROPOSED.md) · ไม่มีโค้ด/migration/env · ข้อที่ boss ต้องตัดสิน D1–D7 อยู่ที่ ADR §11
-- **ตัวเลขตรงๆ (เครื่อง boss · local production build · ไม่ใช่ prod/Turso):**
-  - คลิก→เนื้อหาหน้าปลายทางขึ้น: ก่อน ~76–100 ms → หลัง ~64–81 ms (มัธยฐาน 2 รอบ) · ความต่างใกล้ค่าผันผวน ±10 ms จึงยังไม่ถือว่าเร็วขึ้นชัดเจน
-  - ตัวโหลดค้างขั้นต่ำ 400 ms เท่าเดิมก่อนถอด skeleton (แมว 200 + 200) — การเปลี่ยนไม่ได้ทำให้เห็นเนื้อหาเร็วขึ้น
-  - query/waves ลดตามตาราง · จุดที่ตั้งใจคงไว้ (ในธุรกรรม): `PUT …/rsvp`, `POST/DELETE /api/me/busy`
-- **ยังไม่ได้วัด:** มือถือจริง · เครือข่ายจริง · Turso จริง · WebKit/Safari · cold load · viewport 375/768 · ธีมมืด/EN
+## รอบ Perf/UX — ออกแล้วใน v1.3.0 (PR #71 MERGED `e4f1a4e`)
+- **สิ่งที่ส่งแล้ว** (ดูรายการเต็มใน CHANGELOG `[1.3.0]`):
+  - หน้าโหลดเป็นแมว (L1–L5) แทน skeleton/แถบ progress
+  - สลับหน้า: ทดลอง `<ViewTransition>` แล้วถอด (เพิ่มเวลาคลิก→เนื้อหาราว +420 ms) แทนด้วย CSS fade + `NavPending`
+  - ลด DB round-trip (batch/`Promise.all`): `/` 9→6 · `/calendar` 9→6 · `/groups/[gid]` 10→7 · `GET …/calendar` 7→5 · ตารางใน [perf-ux-baseline.md](../reports/perf-ux-baseline.md)
+  - แก้ React #419 (หน้ากลุ่ม/นัดเรนเดอร์ not-found เองแทน `notFound()` ใต้ `loading.tsx`)
+- **ตัวเลขตรงๆ (เครื่อง boss · local production build · ไม่ใช่ prod/Turso):** คลิก→เนื้อหาหน้าปลายทาง ก่อน ~76–100 ms → หลัง ~64–81 ms (มัธยฐาน 2 รอบ) · ความต่างใกล้ค่าผันผวน ±10 ms จึงยังไม่ถือว่าเร็วขึ้นชัดเจน · ตัวโหลดค้างขั้นต่ำ 400 ms เท่าเดิม
+- **ยังไม่ได้วัดในไฟล์ baseline:** เครือข่ายจริง · Turso จริง · WebKit/Safari · cold load · viewport 375/768 · ธีมมืด/EN
+- ผลผู้ตรวจอิสระ: [qa-perf-ux.md](../reports/qa-perf-ux.md) · [security-perf-ux.md](../reports/security-perf-ux.md)
 
-## เหลือ (ตรวจ 2026-12-07)
+## เหลือ (ตรวจ 2026-12-19)
 
 ### 1. ระดับเครื่อง boss (ไม่บล็อกรุ่น)
 - **เครื่อง boss:** ติดตั้ง Node 24 (เครื่องเป็น v26 ทำให้ `tests/ops/health.test.ts` ล้ม) · ติดตั้ง Python (ใช้กับ `tests/calendar/free-time.test.ts` oracle.py) — ยังไม่ได้ยืนยันซ้ำในรอบนี้ ตามบันทึก 2026-11-29
-- **ผลตรวจล่าสุดในเอกสาร:** รายละเอียดอยู่ใน PROGRESS_ARCHIVE.md · ผลบน CI ดูจาก CI
 
-### 2. งานรอบ Perf/UX (ตามลำดับ)
-1. **qa** ตรวจอิสระ: 375/390/768 × TH/EN × สว่าง/มืด · a11y · ทดลองว่าแมวไม่แวบเมื่อโหลดเร็ว · ไม่ถอยหลัง (ยังไม่ได้รัน)
-2. **security** ตรวจอิสระ (ระดับ B): P1–P3 ลำดับตรวจสิทธิ์ · JSON ไม่รั่วเพิ่ม · logout ล้างจริง · CSP ไม่ผ่อน (ยังไม่ได้รัน)
-3. **main** เปิด PR เข้า `main` พร้อม Handoff ของทุกบทบาท
-4. **boss** merge แล้วทดสอบบน iPhone ที่ติดตั้งลงหน้าจอจริง · ถ้าความรู้สึกไม่ผ่าน main เปิดรอบแก้ต่อ
-5. เลขรุ่นที่เสนอ **v1.3.0** — boss รัน `scripts/release.ts` เอง (ไม่บังคับ)
-- **Web Push:** รอ boss ตัดสิน D1–D7 (ADR 0018 §11) ก่อนลงมือรอบถัดไป · มี migration + env ใหม่ → boss รัน migration บน preview ก่อน merge
+### 2. งาน Web Push (`feat/web-push`) ตามลำดับ
+- ~~1. **test** (`5b444fb`), **qa** ([qa-web-push.md](../reports/qa-web-push.md) `d399c8f` + ตรวจซ้ำ `81dc874`), **security** ([security-web-push.md](../reports/security-web-push.md) `b1472a0` + ตรวจซ้ำ `9a5b404`)~~ — **ผ่านครบแล้ว** (รวมแก้ `S1`, `S3`, `S4` และ `qa` ข้อสังเกต 1 ใน `599870f`, `a8aad74` · และ `ops` แก้ลำดับใน `docs/OPERATIONS.md` แล้วใน `dc5aedd`)
+- ~~2. **boss** ตั้งคีย์ VAPID Preview + รัน migration `0008` กับ preview~~ — **ทำแล้ว** (2026-12-19)
+1. **main** เปิด PR `feat/web-push` เข้า `main` และรอ CI เขียว
+2. **boss** ตั้งคีย์ VAPID คู่ **Production** ใน Vercel + รัน migration `0008` กับฐาน **prod** → กด Merge → ออกรุ่น `v1.4.0` (`scripts/release.ts 1.4.0`)
+3. **boss** ทดสอบบนมือถือจริง (D7) บน **production** หลัง deploy (boss ตัดสินใจ 2026-12-19 ข้ามการทดสอบ preview เพื่อลดเวลา)
 
 ### 3. เฝ้าดู (watch)
 - **นโยบาย alert ใหม่ (Dependabot):** security updates อัตโนมัติ + auto-merge patch/minor · major main รวบไปทำตอนต้นรอบงานที่วางแผน ไม่เปิดรอบแยก และไม่ขอให้ boss ตรวจ PR ของ bot · alert ค้าง 0 (ดูสถานะปัจจุบัน) · ยังต้องยืนยัน Vercel deploy จาก commit ของ bot ในครั้งแรกที่เกิดจริง

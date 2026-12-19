@@ -81,8 +81,9 @@ describe('migration 0007 (R18 §S) — เพิ่มอย่างเดี�
   });
 
   it('ตารางใหม่ 2 + index 6 · ตาราง/index เดิมครบ · แถวเดิมไม่เปลี่ยนทุกไบต์', async () => {
-    expect(await tableNames()).toEqual([...tablesBefore, ...NEW_TABLES].sort());
-    const newIdx = (await indexNames()).filter((n) => !indexesBefore.includes(n));
+    const LATER = /^(push_subscription|notification_outbox\.outbox_push_sub_idx)(\.|$)/; // Web Push: มาจาก 0008 (apply ต่อในชุดเดียวกัน)
+    expect((await tableNames()).filter((n) => !LATER.test(n))).toEqual([...tablesBefore, ...NEW_TABLES].sort());
+    const newIdx = (await indexNames()).filter((n) => !indexesBefore.includes(n) && !LATER.test(n));
     expect(newIdx.sort()).toEqual(
       [
         'appointment_guest.appointment_guest_link_idx',
@@ -95,7 +96,13 @@ describe('migration 0007 (R18 §S) — เพิ่มอย่างเดี�
         'appointment_share_link.sqlite_autoindex_appointment_share_link_1',
       ].filter((n) => !n.includes('sqlite_autoindex')),
     );
-    for (const [table, key] of KEEP) expect((await exec(`select * from ${table} order by ${key}`)).rows.map((r) => ({ ...r })), table).toEqual(snapshots[table]);
+    const strip0008 = (r: Record<string, unknown>) => {
+      const rest = { ...r };
+      delete rest.push_preview;
+      delete rest.push_subscription_id;
+      return rest;
+    };
+    for (const [table, key] of KEEP) expect((await exec(`select * from ${table} order by ${key}`)).rows.map((r) => strip0008({ ...r })), table).toEqual(snapshots[table]);
   });
 
   it('ON DELETE ทุก FK ตรง ADR 0016 §2', async () => {

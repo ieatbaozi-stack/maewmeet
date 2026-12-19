@@ -40,9 +40,47 @@ describe('next.config.ts (production)', () => {
   it('ใช้กับทุก path', async () => {
     const { rules } = await loadConfig('production');
     // R18 §S3: + X-Robots-Tag ของหน้าเปิดลิงก์ชวน /i/*
-    expect(rules.map((r) => r.source)).toEqual(['/:path*', '/i/:path*']);
+    // Web Push: + Cache-Control ของ /sw.js
+    expect(rules.map((r) => r.source)).toEqual(['/:path*', '/i/:path*', '/sw.js']);
     const share = rules.find((r) => r.source === '/i/:path*') as unknown as { headers: unknown };
     expect(share.headers).toEqual([{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }]);
+  });
+
+  it('/sw.js: no-cache, no-store, must-revalidate + JS content-type · ไม่มี CSP/ header อื่นแยก (CSP มาจากกฎ /:path*)', async () => {
+    const { rules } = await loadConfig('production');
+    const sw = rules.find((r) => r.source === '/sw.js') as unknown as { headers: Header[] };
+    expect(sw.headers).toEqual([
+      { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+      { key: 'Content-Type', value: 'application/javascript; charset=utf-8' },
+    ]);
+  });
+
+  it('CSP ทุก path เท่าเดิมก่อนรอบ Web Push (ค่าตรงตัว — ห้ามเปลี่ยนเงียบ ๆ)', async () => {
+    const { rules } = await loadConfig('production');
+    const all = rules.find((r) => r.source === '/:path*') as unknown as { headers: Header[] };
+    const raw = all.headers.find((h) => h.key === 'Content-Security-Policy')!.value;
+    expect(raw).toBe(
+      [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "font-src 'self'",
+        "connect-src 'self'",
+        "manifest-src 'self'",
+        "worker-src 'self'",
+        "frame-src 'none'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+      ].join('; '),
+    );
+    // ไม่มี rule อื่นตั้ง CSP ซ้ำ (เบราว์เซอร์บังคับทุก policy ซ้อนกัน)
+    for (const r of rules) {
+      if (r.source === '/:path*') continue;
+      expect((r as unknown as { headers: Header[] }).headers.map((h) => h.key.toLowerCase()), r.source).not.toContain('content-security-policy');
+    }
   });
 
   it('CSP: ไม่มี unsafe-eval · frame-ancestors none · object-src none · ไม่มี origin ภายนอกใน img-src (R13)', async () => {

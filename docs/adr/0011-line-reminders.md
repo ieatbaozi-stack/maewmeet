@@ -1,6 +1,6 @@
 # ADR 0011 — เตือนก่อนนัดผ่าน LINE OA + กระดิ่ง: ผูกบัญชีด้วยโค้ด, กำหนดเวลา, ตัวตั้งเวลา
 
-- **Status**: Accepted (2026-11-09) · เสนอโดย Architect 2026-11-09 · boss อนุมัติ contract 2026-11-09 · ข้อตัดสินของ main ดู §9 · รอบ R10 · มี migration `0004`
+- **Status**: Accepted (2026-11-09) · เสนอโดย Architect 2026-11-09 · boss อนุมัติ contract 2026-11-09 · ข้อตัดสินของ main ดู §9 · รอบ R10 · มี migration `0004` · เติมโดย [ADR 0018](0018-web-push.md) (2026-12-08, Architect): ช่องทาง `web_push` ส่งผ่าน `after()` + cron `/api/cron/reminders` เก็บตก (§8 "cron เท่านั้น" ยังใช้กับ LINE) · `LINE_KINDS` และ LINE ไม่เปลี่ยน — ดู ADR 0018 §10
 - **เกี่ยวข้อง**: [R10_CONTRACT](../contracts/R10_CONTRACT.md) · [ADR 0007](0007-notifications.md) (เติม/เปลี่ยน ดู §8) · [ADR 0004](0004-time-and-timezone.md) · [ADR 0009](0009-going-counts-as-busy.md) §1 · [ADR 0001](0001-stack-and-project-structure.md) §3 · [RESEARCH §2](../research/RESEARCH_REPORT.md)
 - **เจ้าของการ implement**: Platform (migration, service เตือน, `notify()`, `src/lib/integrations/**`, webhook, API, `/api/cron/reminders`, ฟังก์ชันเวลาใน `src/lib/calendar`) · OPS (`vercel.json`, env) · UX/Frontend (ถ้อยคำ, `/me`, กระดิ่ง) · ตรวจโดย QA + Security & Privacy
 

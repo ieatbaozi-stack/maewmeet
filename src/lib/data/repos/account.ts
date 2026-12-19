@@ -127,6 +127,8 @@ export async function purgeDeletedUserFootprint(
      WHERE kind IN ('group.member.joined', 'group.member.left') AND user_id <> ${userId}
        AND json_extract(params, '$.memberId') = ${userId}`);
 
+  // Web Push (ADR 0018 §4): ลบเครื่องทั้งหมดก่อน session (cascade จาก session ก็ลบให้ — ชั้นสำรองแบบชัดเจน)
+  await db.run(sql`DELETE FROM push_subscription WHERE user_id = ${userId}`);
   const sessions = await db.delete(session).where(eq(session.userId, userId)).returning({ id: session.id });
   const memberships = await db.delete(groupMember).where(eq(groupMember.userId, userId)).returning({ g: groupMember.groupId });
   const busy = await db.delete(busyBlock).where(eq(busyBlock.userId, userId)).returning({ id: busyBlock.id });

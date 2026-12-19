@@ -102,6 +102,15 @@ const nextConfig: NextConfig = {
       // header เป็นด่านที่แน่นอน (metadata ของ Next 16 อาจถูก stream ไปท้าย <body>)
       // (ไม่ตั้ง Cache-Control ที่นี่: Next ตั้งเองสำหรับหน้า dynamic ที่อ่านคุกกี้ — ยังไม่ยืนยันบน build จริง ดู handoff)
       { source: "/i/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+      // Web Push (ADR 0018 §8): service worker ต้องไม่ถูก cache — เบราว์เซอร์ตรวจ /sw.js ใหม่ทุกครั้งเพื่ออัปเดต worker
+      // (CSP ไม่เปลี่ยน: worker-src 'self' มีอยู่แล้ว · /sw.js ได้ CSP เดียวกับทุก path จากกฎ /:path*)
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+        ],
+      },
     ];
   },
 };

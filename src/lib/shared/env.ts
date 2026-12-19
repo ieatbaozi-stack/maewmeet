@@ -4,6 +4,7 @@
 // - โหลดแบบ lazy (getEnv) เพื่อให้ `next build` ไม่ต้องมีความลับ — จุด "ล้มตอนเริ่ม" ให้เรียก assertEnv()
 //   จาก instrumentation.ts (นอกขอบเขต Platform — ดู Handoff) และ /api/health (OPS) รายงาน 503 เมื่อ assertEnv ล้ม
 // - PIN_PEPPER_*: ไม่อยู่ใน schema บังคับ (ผิด/ขาด ≠ EnvError) — Auth ตรวจผ่าน readPepperEnv แล้ว fail closed เป็น AUTH_MAINTENANCE · health = 503 (ADR 0002 §7.1)
+import { createECDH } from 'node:crypto';
 import { z } from 'zod';
 
 const BASE64_RE = /^[A-Za-z0-9+/\-_]+={0,2}$/;
@@ -72,12 +73,71 @@ const envObject = z.object({
   // ── R10: LINE Messaging API (ไม่ตั้ง = ช่องทางปิดเงียบ · ค่าลับ ห้าม log) ──
   LINE_MESSAGING_ACCESS_TOKEN: optionalString,
   LINE_MESSAGING_CHANNEL_SECRET: optionalString,
+  // ── Web Push (ADR 0018 §8): ครบ 3 = เปิด · ไม่มีเลย = ปิดเงียบ · มีบางตัว/ผิดรูป = EnvError (ไม่เปิดครึ่ง ๆ) — ตรวจใน vapidIssues · private key ห้าม log
+  VAPID_PUBLIC_KEY: optionalString,
+  VAPID_PRIVATE_KEY: optionalString,
+  VAPID_SUBJECT: optionalString,
   // ── อื่น ๆ ──
   LOG_LEVEL: z.preprocess(blankToUndefined, z.enum(['debug', 'info', 'warn', 'error']).default('info')),
   NODE_ENV: optionalString,
 });
 
-export const baseEnvSchema = envObject;
+const VAPID_KEYS = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'] as const;
+const BASE64URL_RE = /^[A-Za-z0-9_-]+$/;
+// S4: คีย์สาธารณะของชุดทดสอบ e2e ใน tests/e2e/support/env.ts (เปิดเผยใน repo — ห้ามใช้บน preview/production)
+const E2E_TEST_VAPID_PUBLIC_KEY_BYTES = Buffer.from(
+  'BB7H24jIY0K-upXcvmr9JbpPbJlqAuUmzv0Us6VDKffjAozvvbmYRxjyi1GzYEeY2L99Xf6_RmDBHyKEfl2rW7o',
+  'base64url',
+);
+
+/** base64url ไม่มี '=' (รูปที่ `web-push generate-vapid-keys` สร้าง) → ไบต์ · ผิดรูป = null */
+export function decodeBase64Url(v: string): Buffer | null {
+  return BASE64URL_RE.test(v) ? Buffer.from(v, 'base64url') : null;
+}
+
+/** VAPID_SUBJECT: https: (ไม่ใช่ localhost/loopback — Apple ปฏิเสธ) หรือ mailto: (ADR 0018 §8) */
+export function isValidVapidSubject(v: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(v);
+  } catch {
+    return false;
+  }
+  if (u.protocol === 'mailto:') return u.pathname.includes('@');
+  if (u.protocol !== 'https:') return false;
+  const host = u.hostname.toLowerCase();
+  return host !== '' && host !== 'localhost' && !host.endsWith('.localhost') && !/^127\./.test(host) && host !== '[::1]';
+}
+
+/** ปัญหาของชุด VAPID — ข้อความทั่วไปเท่านั้น (ไม่มีค่า) · ใช้ทั้งโปรไฟล์ dev/test และ deployed */
+function vapidIssues(env: { VAPID_PUBLIC_KEY?: string; VAPID_PRIVATE_KEY?: string; VAPID_SUBJECT?: string }, ctx: z.RefinementCtx): void {
+  const set = VAPID_KEYS.filter((k) => env[k] !== undefined);
+  if (set.length === 0) return;
+  if (set.length < VAPID_KEYS.length) {
+    for (const k of VAPID_KEYS) if (env[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: 'required when any VAPID_* is set' });
+    return;
+  }
+  const pub = decodeBase64Url(env.VAPID_PUBLIC_KEY!);
+  const priv = decodeBase64Url(env.VAPID_PRIVATE_KEY!);
+  const pubOk = pub !== null && pub.length === 65 && pub[0] === 0x04;
+  const privOk = priv !== null && priv.length === 32;
+  if (!pubOk) ctx.addIssue({ code: 'custom', path: ['VAPID_PUBLIC_KEY'], message: 'must be base64url of a 65-byte uncompressed P-256 public key' });
+  if (!privOk) ctx.addIssue({ code: 'custom', path: ['VAPID_PRIVATE_KEY'], message: 'must be base64url of a 32-byte P-256 private key' });
+  if (pubOk && privOk) {
+    let match = false;
+    try {
+      const ecdh = createECDH('prime256v1');
+      ecdh.setPrivateKey(priv);
+      match = ecdh.getPublicKey().equals(pub);
+    } catch {
+      match = false;
+    }
+    if (!match) ctx.addIssue({ code: 'custom', path: ['VAPID_PUBLIC_KEY'], message: 'does not match VAPID_PRIVATE_KEY' });
+  }
+  if (!isValidVapidSubject(env.VAPID_SUBJECT!)) ctx.addIssue({ code: 'custom', path: ['VAPID_SUBJECT'], message: 'must be an https: URL (not localhost) or mailto: address' });
+}
+
+export const baseEnvSchema = envObject.superRefine(vapidIssues);
 
 /** โปรไฟล์ deployed (Vercel production/preview) — "ต้องมีตอน runtime prod" */
 export const deployedEnvSchema = baseEnvSchema.superRefine((env, ctx) => {
@@ -89,6 +149,12 @@ export const deployedEnvSchema = baseEnvSchema.superRefine((env, ctx) => {
   }
   if (env.APP_ORIGIN === undefined && (env.VERCEL_ENV === 'production' || env.VERCEL_URL === undefined)) {
     ctx.addIssue({ code: 'custom', path: ['APP_ORIGIN'], message: 'required in production (preview may fall back to VERCEL_URL)' });
+  }
+  if (env.VAPID_PUBLIC_KEY !== undefined) {
+    const pub = decodeBase64Url(env.VAPID_PUBLIC_KEY);
+    if (pub !== null && pub.equals(E2E_TEST_VAPID_PUBLIC_KEY_BYTES)) {
+      ctx.addIssue({ code: 'custom', path: ['VAPID_PUBLIC_KEY'], message: 'must not reuse the public e2e test key when deployed' });
+    }
   }
 });
 

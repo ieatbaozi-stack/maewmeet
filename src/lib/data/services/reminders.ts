@@ -6,6 +6,7 @@ import type { Db } from '@/db/client';
 import { decideReminder, REMINDER_KINDS, type ReminderKind } from '@/lib/calendar';
 import { claimReminder, listReminderAudience, listReminderCandidates, type ReminderAudienceRow, type ReminderCandidate } from '@/lib/data/repos/reminder';
 import { dispatchLineOutbox, type LineDispatchResult } from '@/lib/integrations/line/dispatch';
+import { dispatchWebPush, type PushDispatchResult } from '@/lib/integrations/push/dispatch';
 import { clock } from '@/lib/shared/clock';
 import { REMINDER_CRON } from '@/lib/shared/limits';
 import { sanitizeDisplayText } from '@/lib/shared/name-rules';
@@ -19,6 +20,8 @@ export type ReminderCronResult = {
   failed: number;
   more: boolean;
   line: LineDispatchResult;
+  /** ADR 0018 §5 */
+  push: PushDispatchResult;
 };
 
 /** ผู้รับของแต่ละชนิด (ADR 0011 §5) */
@@ -72,5 +75,8 @@ export async function runReminderCron(db: Db, now: number): Promise<ReminderCron
   }
 
   const line = await dispatchLineOutbox(db, now, { shouldStop: outOfTime });
-  return { scanned: candidates.length, claimed, notified, failed, more: more || line.more, line };
+  // ADR 0018 §5: เก็บตก web_push ที่ after() ไม่ได้ส่ง/ล้ม (รอบเดียวกับ LINE · ไม่เพิ่ม schedule) · ใช้งบเวลาเดียวกันของรอบ (ต่ำกว่า timeout 30 วินาทีของ fallback cron)
+  //   เหลือ = รอบถัดไป (more: true)
+  const push = await dispatchWebPush(db, now, { shouldStop: outOfTime });
+  return { scanned: candidates.length, claimed, notified, failed, more: more || line.more || push.more, line, push };
 }

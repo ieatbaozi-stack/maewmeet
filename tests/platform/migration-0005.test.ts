@@ -115,7 +115,7 @@ describe('migration 0005 บนฐานที่มีข้อมูลรู�
     expect(after).toEqual([...colsBefore, 'routine_id']);
     // R15: 0006 (apply ต่อในชุดเดียวกัน) ลบ place_search_cache — ADR 0013
     // ตารางของ migration หลังจากนี้ (0007 R18) ไม่นับ — เทสต์นี้ apply ทั้งโฟลเดอร์
-    const LATER = new Set(['appointment_guest', 'appointment_share_link']);
+    const LATER = new Set(['appointment_guest', 'appointment_share_link', 'push_subscription']); // 0007 · 0008
     expect((await tableNames()).filter((n) => !LATER.has(n))).toEqual([...tablesBefore, 'busy_routine', 'busy_routine_skip'].filter((n) => n !== 'place_search_cache').sort());
     const rs = await exec('select count(*) as n from __drizzle_migrations');
     expect(Number(rs.rows[0]?.n)).toBe(journalOf().entries.length);
@@ -127,6 +127,8 @@ describe('migration 0005 บนฐานที่มีข้อมูลรู�
         const rest = { ...r } as Record<string, unknown>;
         delete rest.routine_id;
         delete rest.icon; // R15: groups.icon มาจาก 0006 (apply ต่อในชุดเดียวกัน)
+        delete rest.push_preview; // Web Push: user.push_preview มาจาก 0008
+        delete rest.push_subscription_id; // Web Push: notification_outbox.push_subscription_id มาจาก 0008
         return rest;
       });
       expect(rows, table).toEqual(snapshots[table]);

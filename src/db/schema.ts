@@ -24,12 +24,16 @@ export const user = sqliteTable('user', {
   createdAt: ms('created_at').notNull(),
   updatedAt: ms('updated_at').notNull(),
   deletedAt: ms('deleted_at'),
+  // Web Push D2 (migration 0008 · ADR 0018 §4): ข้อความบนหน้าจอล็อก 'full' = เหมือนกระดิ่ง · 'hidden' = ข้อความกลาง
+  // SQL ของ 0008 เขียนเป็น ADD COLUMN + CHECK ระดับคอลัมน์ (แบบ 0002) แทน rebuild ตาราง user ที่ drizzle-kit generate
+  pushPreview: text('push_preview', { enum: ['full', 'hidden'] }).notNull().default('full'),
 }, (t) => [
   uniqueIndex('user_username_norm_uq').on(t.usernameNormalized),
   uniqueIndex('user_line_user_id_uq').on(t.lineUserId),             // NULL ซ้ำได้ใน SQLite
   check('user_status_ck', sql`${t.status} in ('active','suspended','deleted')`),
   check('user_locale_ck', sql`${t.locale} in ('th','en')`),
   check('user_theme_ck', sql`${t.theme} in ('system','light','dark')`),
+  check('user_push_preview_ck', sql`${t.pushPreview} in ('full','hidden')`),
 ]);
 
 export const session = sqliteTable('session', {
@@ -315,6 +319,27 @@ export const lineLinkCode = sqliteTable('line_link_code', {
   index('line_link_code_expires_idx').on(t.expiresAt),
 ]);
 
+// ───────── Web Push (ADR 0018 §4 · migration 0008) ─────────
+// 1 แถวต่อเครื่องที่ลงทะเบียน · ผูก session → ออกจากระบบ/ออกทุกเครื่อง/เปลี่ยน PIN/ระงับ/ลบบัญชี/หมดอายุ = หายตาม FK cascade
+// endpoint/p256dh/auth = ข้อมูลส่งถึงเครื่อง (ห้าม log · ไม่ส่งออก API) · vapid_key_fp = fingerprint ของ public key ตอน subscribe (หมุนคีย์)
+export const pushSubscription = sqliteTable('push_subscription', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  sessionId: text('session_id').notNull().references(() => session.id, { onDelete: 'cascade' }),
+  endpoint: text('endpoint').notNull(),
+  p256dh: text('p256dh').notNull(),                                   // base64url · 65 ไบต์ (0x04…)
+  auth: text('auth').notNull(),                                       // base64url · 16 ไบต์
+  vapidKeyFp: text('vapid_key_fp').notNull(),
+  createdAt: ms('created_at').notNull(),
+  lastSeenAt: ms('last_seen_at').notNull(),
+  lastSuccessAt: ms('last_success_at'),
+  failureCount: integer('failure_count').notNull().default(0),
+}, (t) => [
+  uniqueIndex('push_subscription_endpoint_uq').on(t.endpoint),
+  index('push_subscription_user_idx').on(t.userId),
+  index('push_subscription_session_idx').on(t.sessionId),
+]);
+
 // ───────── แจ้งเตือน (ADR 0007) ─────────
 export const notification = sqliteTable('notification', {
   id: text('id').primaryKey(),
@@ -332,7 +357,7 @@ export const notificationOutbox = sqliteTable('notification_outbox', {   // v1.x
   id: text('id').primaryKey(),
   notificationId: text('notification_id').references(() => notification.id, { onDelete: 'set null' }),
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
-  channel: text('channel', { enum: ['line'] }).notNull(),
+  channel: text('channel', { enum: ['line', 'web_push'] }).notNull(),           // ไม่มี CHECK ใน DDL (0000) — เพิ่มชนิดได้โดยไม่ rebuild
   payload: text('payload', { mode: 'json' }).notNull(),               // {kind, params}
   status: text('status', { enum: ['pending', 'sent', 'failed', 'dead'] }).notNull().default('pending'),
   attempts: integer('attempts').notNull().default(0),
@@ -340,7 +365,12 @@ export const notificationOutbox = sqliteTable('notification_outbox', {   // v1.x
   lastError: text('last_error'),                                      // ห้ามมีความลับ
   createdAt: ms('created_at').notNull(),
   sentAt: ms('sent_at'),
-}, (t) => [index('outbox_due_idx').on(t.status, t.nextAttemptAt)]);
+  // Web Push (migration 0008 · ADR 0018 §4): แถว web_push = (แถวกระดิ่ง × เครื่อง) · NULL = ช่องทางอื่น (LINE)
+  pushSubscriptionId: text('push_subscription_id').references(() => pushSubscription.id, { onDelete: 'cascade' }),
+}, (t) => [
+  index('outbox_due_idx').on(t.status, t.nextAttemptAt),
+  index('outbox_push_sub_idx').on(t.pushSubscriptionId),
+]);
 
 // ───────── audit / cache ─────────
 export const auditLog = sqliteTable('audit_log', {

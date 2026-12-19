@@ -4,7 +4,7 @@
 > แหล่งความจริงของโค้ด: schema = `src/db/schema.ts` + `drizzle/*.sql` · routes = `src/app/api/_lib/manifest.ts` (`ROUTE_MANIFEST`) · env = `.env.example` + `src/lib/shared/env.ts` · cron = `vercel.json` + `.github/workflows/keepalive.yml` — ถ้าเอกสารนี้ขัดกับไฟล์เหล่านี้ ให้ถือโค้ดเป็นหลักแล้วแจ้ง architect
 > repo บน GitHub เป็น **public** แล้ว (ผลต่อ keepalive ดูข้อ 8)
 > แก้รอบ 2 (2026-10-16): การจัดการ pepper (ADR 0002 §7) — env `PIN_PEPPER_V<n>`, ตาราง `pepper_fingerprint`, `AUTH_MAINTENANCE` · keep-alive Turso 2 ชั้น (ADR 0001 §3.1) — ตาราง `system_heartbeat`, `/api/cron/heartbeat`, GitHub Actions · สัปดาห์เริ่มวันจันทร์ (ADR 0004)
-> แหล่งความจริงของความต้องการ: [PRD](../prd/PRD.md) · ตัดสินใจรายเรื่อง: [ADR 0001](../adr/0001-stack-and-project-structure.md) · [0002](../adr/0002-auth-pin.md) · [0003](../adr/0003-rbac.md) · [0004](../adr/0004-time-and-timezone.md) · [0005](../adr/0005-common-free-time-algorithm.md) · [0006](../adr/0006-busy-visibility.md) · [0007](../adr/0007-notifications.md) · [0008](../adr/0008-i18n-and-theme.md) · [0009](../adr/0009-going-counts-as-busy.md) · [0010](../adr/0010-daily-busy-series.md) · [0011](../adr/0011-line-reminders.md) · [0012](../adr/0012-busy-routines.md) · [0013](../adr/0013-drop-place-search-cache.md) · [0014](../adr/0014-csp-unsafe-inline-accepted.md) · [0015](../adr/0015-data-retention-group-restore-purge.md) · [0016](../adr/0016-appointment-share-guests.md) · [0017](../adr/0017-ics-import.md)
+> แหล่งความจริงของความต้องการ: [PRD](../prd/PRD.md) · ตัดสินใจรายเรื่อง: [ADR 0001](../adr/0001-stack-and-project-structure.md) · [0002](../adr/0002-auth-pin.md) · [0003](../adr/0003-rbac.md) · [0004](../adr/0004-time-and-timezone.md) · [0005](../adr/0005-common-free-time-algorithm.md) · [0006](../adr/0006-busy-visibility.md) · [0007](../adr/0007-notifications.md) · [0008](../adr/0008-i18n-and-theme.md) · [0009](../adr/0009-going-counts-as-busy.md) · [0010](../adr/0010-daily-busy-series.md) · [0011](../adr/0011-line-reminders.md) · [0012](../adr/0012-busy-routines.md) · [0013](../adr/0013-drop-place-search-cache.md) · [0014](../adr/0014-csp-unsafe-inline-accepted.md) · [0015](../adr/0015-data-retention-group-restore-purge.md) · [0016](../adr/0016-appointment-share-guests.md) · [0017](../adr/0017-ics-import.md) · [0018](../adr/0018-web-push.md) (Web Push · Accepted 2026-12-08 · ส่วนอื่นของไฟล์นี้อัปเดตเมื่อโค้ดรอบ WEB_PUSH เสร็จ)
 > **หมายเหตุ R13 (2026-11-11, boss อนุมัติ):** การค้นหาสถานที่ผ่าน Nominatim (U10 `GET /api/places/search`, action `place.search`, env `PLACE_SEARCH_ENABLED`/`NOMINATIM_*`/`NEXT_PUBLIC_MAP_*`) และภาพแผนที่ OSM ถูกเอาออกแล้ว — ผู้ใช้วางลิงก์แผนที่เอง + ปุ่มเปิด Google Maps / Apple Maps · ตาราง `place_search_cache` + งาน cron ล้างมัน **ถูกลบใน migration `0006` (R15, [ADR 0013](../adr/0013-drop-place-search-cache.md), ย้อนไม่ได้)** · ส่วนที่พูดถึงเรื่องนี้ด้านล่างคงไว้เป็นประวัติ · ดู [R13_CONTRACT §1.3](../contracts/R13_CONTRACT.md) และ [PRD D11](../prd/PRD.md)
 > **หมายเหตุ R16 (2026-11-19, ออกรุ่นใน v0.14.0):** rate limit ใหม่ `group:settings` / `prefs:update` / `api:read` (ข้อ 2, 5, 11) · DTO คำเชิญค้างและ notification `group.invite.received` มีธง `actorSystemAdmin` (ข้อ 5) · ข้อจำกัดที่รู้และความเสี่ยงที่ยอมรับ (redirect ได้ 200 ระหว่าง stream, Server-Timing เฉพาะ API, CSP `'unsafe-inline'` — [ADR 0014](../adr/0014-csp-unsafe-inline-accepted.md)) อยู่ข้อ 11 · ไม่มี route/ตารางใหม่
 > **หมายเหตุ R17 (2026-11-19, ออกรุ่นใน v0.15.0 เมื่อ 2026-11-20):** นโยบายเก็บข้อมูลที่ลบ [ADR 0015](../adr/0015-data-retention-group-restore-purge.md) — กลุ่มที่ลบเก็บ 30 วัน super admin กู้ได้ (`POST /api/admin/groups/:gid/restore`, action `admin.group.restore` ใน `SUPER_ADMIN_ONLY`/`SUPER_ADMIN_AUDITED`) แล้ว cron daily ลบถาวร (ข้อ 8 งานที่ 5) · DTO กลุ่มของ admin มี `purgeAt`/`restorable`/`restoreBlockedReason` · notification ชนิดใหม่ `group.restored` (ADR 0007, กระดิ่งเท่านั้น) · audit action `group.restore`/`group.purge` · บัญชียังล้างทันที แต่ `POST /api/me/delete` ต้องส่ง `confirmUsername` (ข้อ 5) · **ไม่มี migration/ตาราง/env ใหม่**
@@ -125,12 +125,12 @@ Server Component (src/app/(app)/**/page.tsx):
 - PolicyError → HTTP: `AUTH_REQUIRED`/`ACCOUNT_SUSPENDED` 401 · `PIN_CHANGE_REQUIRED`/`FORBIDDEN` 403 · `NOT_FOUND` 404 · `ADMIN_TRANSFER_REQUIRED`/`CONFLICT` 409 · `RATE_LIMITED`/`LOGIN_LOCKED` 429 (+ `Retry-After`)
 - Route manifest (`src/app/api/_lib/manifest.ts`): ทุก route ลงทะเบียน `{method, path, action}` — ใช้ทั้งเอกสาร (ข้อ 5) และเทสต์เมทริกซ์อัตโนมัติ (ADR 0003 §4)
 
-## 3. Schema Drizzle (ตรงกับ R18 — migration ล่าสุดคือ `0007_r18_appointment_share` · R16 และ R17 ไม่มี migration)
+## 3. Schema Drizzle (ตรงกับ R18 + รอบ WEB_PUSH — migration ล่าสุดคือ `0008_r19_web_push` · R16 และ R17 ไม่มี migration)
 
-### ตารางทั้งหมดในฐานจริง (หลัง migration `0000`–`0007`)
+### ตารางทั้งหมดในฐานจริง (หลัง migration `0000`–`0008`)
 | ตาราง | สร้าง/แก้ใน migration | ที่มา | หมายเหตุ |
 |---|---|---|---|
-| `user` | `0000_init` | ADR 0002 | `line_user_id` ใช้จริงตั้งแต่ R10 (ไม่มี migration เพิ่ม — คอลัมน์มีตั้งแต่ 0000) |
+| `user` | `0000_init` · + `push_preview` ใน `0008_r19_web_push` | ADR 0002 · ADR 0018 §4 (D2) | `line_user_id` ใช้จริงตั้งแต่ R10 (ไม่มี migration เพิ่ม — คอลัมน์มีตั้งแต่ 0000) |
 | `session` | `0000_init` | ADR 0002 §4 | |
 | `login_throttle` | `0000_init` | ADR 0002 §3 | |
 | `rate_limit_bucket` | `0000_init` | ADR 0002 §3 | ทุก bucket rate limit (prefix ใน `src/lib/shared/limits.ts`) |
@@ -150,11 +150,12 @@ Server Component (src/app/(app)/**/page.tsx):
 | `appointment_guest` | `0007_r18_appointment_share` | ADR 0016 §2.2 | R18 §S แขกของนัด (ไม่ใช่สมาชิกกลุ่ม) · RSVP ของแขกอยู่ในแถวนี้ |
 | `line_link_code` | `0004_r10_line_reminders` | ADR 0011, R10 §2 | |
 | `notification` | `0000_init` | ADR 0007 | |
-| `notification_outbox` | `0000_init` | ADR 0007 §2 | ใช้จริงตั้งแต่ R10 (channel `line`) · เพดาน LINE นับจากตารางนี้ (ข้อ 8) |
+| `notification_outbox` | `0000_init` · + `push_subscription_id` ใน `0008_r19_web_push` | ADR 0007 §2 · ADR 0018 §4 | ใช้จริงตั้งแต่ R10 (channel `line`) · เพดาน LINE นับจากตารางนี้ (ข้อ 8) · channel `web_push` แถวละ (แถวกระดิ่ง × เครื่อง) |
+| `push_subscription` | `0008_r19_web_push` | ADR 0018 §4 | เครื่องที่เปิด Web Push · ผูก `session` (cascade) · endpoint/คีย์ห้าม log |
 | `audit_log` | `0000_init` | U12 | |
 | ~~`place_search_cache`~~ | สร้าง `0000_init` · **DROP ใน `0006_r15_group_icon_drop_place_cache`** | ADR 0013 | ไม่มีในฐานแล้ว |
 
-รวม 22 ตารางที่ยังอยู่ · migration ทั้งหมดเป็นแบบเพิ่มอย่างเดียว ยกเว้น `0006` ที่ลบ `place_search_cache` (ย้อนไม่ได้)
+รวม 23 ตารางที่ยังอยู่ · migration ทั้งหมดเป็นแบบเพิ่มอย่างเดียว ยกเว้น `0006` ที่ลบ `place_search_cache` (ย้อนไม่ได้)
 
 หลักการ: id = `text` UUIDv4 สร้างในแอป · เวลา = `integer` epoch ms UTC (ตั้งค่าจาก `clock.now()` ไม่ใช้ default ของ DB) · วันที่ = `text` `YYYY-MM-DD` · boolean = `integer({mode:'boolean'})` · enum บังคับทั้ง TS (`enum`) และ DB (`check`) · ตาราง `groups` เป็นพหูพจน์เพราะ `GROUP` เป็นคำสงวน SQL
 
@@ -183,12 +184,14 @@ export const user = sqliteTable('user', {
   createdAt: ms('created_at').notNull(),
   updatedAt: ms('updated_at').notNull(),
   deletedAt: ms('deleted_at'),
+  pushPreview: text('push_preview', { enum: ['full', 'hidden'] }).notNull().default('full'),   // migration 0008 · ADR 0018 D2
 }, (t) => [
   uniqueIndex('user_username_norm_uq').on(t.usernameNormalized),
   uniqueIndex('user_line_user_id_uq').on(t.lineUserId),             // NULL ซ้ำได้ใน SQLite
   check('user_status_ck', sql`${t.status} in ('active','suspended','deleted')`),
   check('user_locale_ck', sql`${t.locale} in ('th','en')`),
   check('user_theme_ck', sql`${t.theme} in ('system','light','dark')`),
+  check('user_push_preview_ck', sql`${t.pushPreview} in ('full','hidden')`),
 ]);
 
 export const session = sqliteTable('session', {
@@ -402,7 +405,7 @@ export const notificationOutbox = sqliteTable('notification_outbox', {   // ส�
   id: text('id').primaryKey(),
   notificationId: text('notification_id').references(() => notification.id, { onDelete: 'set null' }),
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
-  channel: text('channel', { enum: ['line'] }).notNull(),
+  channel: text('channel', { enum: ['line', 'web_push'] }).notNull(), // ไม่มี CHECK ใน DDL (0000) · 'web_push' ตั้งแต่ 0008
   payload: text('payload', { mode: 'json' }).notNull(),               // {kind, params}
   status: text('status', { enum: ['pending', 'sent', 'failed', 'dead'] }).notNull().default('pending'),
   attempts: integer('attempts').notNull().default(0),
@@ -410,7 +413,11 @@ export const notificationOutbox = sqliteTable('notification_outbox', {   // ส�
   lastError: text('last_error'),                                      // ห้ามมีความลับ
   createdAt: ms('created_at').notNull(),
   sentAt: ms('sent_at'),
-}, (t) => [index('outbox_due_idx').on(t.status, t.nextAttemptAt)]);
+  pushSubscriptionId: text('push_subscription_id').references(() => pushSubscription.id, { onDelete: 'cascade' }),   // 0008 · ADR 0018 · NULL = LINE
+}, (t) => [
+  index('outbox_due_idx').on(t.status, t.nextAttemptAt),
+  index('outbox_push_sub_idx').on(t.pushSubscriptionId),
+]);
 
 // ───────── audit / cache ─────────
 export const auditLog = sqliteTable('audit_log', {
@@ -473,6 +480,13 @@ export const placeSearchCache = sqliteTable('place_search_cache', {   // proxy N
 - busy ของแขกไม่เข้าการหาวันว่างของกลุ่มเจ้าของนัด · นัดที่แขกตอบ `going` นับเป็นไม่ว่างใน**กลุ่มของแขกเอง** แบบ `other_group_appointment` (ไม่มี id/ชื่อ — ADR 0016 §5.3)
 - ผลกับรุ่นเดิม: v0.15.0 ไม่อ่านตารางใหม่ → ย้อนแอปอย่างเดียวได้ (ADR 0016 §9 · OPERATIONS) · เทสต์: `tests/platform/migration-0007.test.ts` (มีแต่ CREATE · ON DELETE ตรง ADR · constraint · apply ซ้ำไม่พัง)
 
+### Web Push + migration 0008 (รอบ WEB_PUSH, [ADR 0018](../adr/0018-web-push.md) §4, `src/db/schema.ts` บรรทัด `pushSubscription`)
+แหล่งความจริงของคอลัมน์คือ `src/db/schema.ts` + `drizzle/0008_r19_web_push.sql` — ข้างล่างเป็นสรุป · เพิ่มอย่างเดียว ไม่ rebuild ตาราง
+- **`push_subscription`**: `id` PK · `user_id` → user (**cascade**) · `session_id` → session (**cascade** — ออกจากระบบ/ออกทุกเครื่อง/เปลี่ยน PIN/ระงับ/ลบบัญชี/session หมดอายุ = แถวหายเอง) · `endpoint` · `p256dh` · `auth` (ทั้งสามห้าม log · กฎ 7) · `vapid_key_fp` (fingerprint ของ public key ตอน subscribe) · `created_at` · `last_seen_at` · `last_success_at` · `failure_count` (default 0) · unique `push_subscription_endpoint_uq(endpoint)` · index `push_subscription_user_idx(user_id)`, `push_subscription_session_idx(session_id)`
+- **`notification_outbox.push_subscription_id`** (nullable) → push_subscription (**cascade** — ลบเครื่อง = แถวค้างของเครื่องนั้นหาย) · index `outbox_push_sub_idx` · NULL = ช่องทางอื่น (LINE) · `channel` เพิ่มค่า `'web_push'` ใน enum ของ Drizzle อย่างเดียว (DDL `0000` ไม่มี CHECK ที่คอลัมน์นี้)
+- **`user.push_preview`** `text NOT NULL DEFAULT 'full'` + check `user_push_preview_ck` (`'full'|'hidden'`) — ค่าต่อบัญชีของสวิตช์ "ซ่อนรายละเอียดบนหน้าจอล็อก" (D2 · ค่าปริยาย `full`)
+- ผลกับรุ่นเดิม: v1.3.0 ไม่อ่านตาราง/คอลัมน์ใหม่ และคอลัมน์ใหม่ nullable/มี default → รันคู่ระหว่าง deploy ได้ · boss รัน migration บน preview/prod ก่อน merge (WEB_PUSH_CONTRACT §3)
+
 ### ความต่างจาก "โมเดลข้อมูลร่าง" ใน PRD §5 (เหตุผลสั้น)
 | PRD ร่าง | ฉบับนี้ | เหตุผล |
 |---|---|---|
@@ -491,7 +505,8 @@ export const placeSearchCache = sqliteTable('place_search_cache', {   // proxy N
 | — | `appointment_share_link`, `appointment_guest` (R18) | แชร์นัดให้คนนอกกลุ่มโดยไม่ให้เข้ากลุ่ม (ADR 0016) |
 | `appointment_rsvp` | + `updated_at` | — |
 | `audit_log(target)` | แยก `target_type`, `target_id`, `group_id`, `meta` | ค้น/กรองในหน้า admin (U12) |
-| `notification_outbox` | + `notification_id`, `next_attempt_at`, `last_error`, `sent_at` | retry (ADR 0007) |
+| `notification_outbox` | + `notification_id`, `next_attempt_at`, `last_error`, `sent_at` · + `push_subscription_id` (WEB_PUSH) | retry (ADR 0007) · ผลรายเครื่องของ Web Push (ADR 0018) |
+| — | `push_subscription` (WEB_PUSH) · `user.push_preview` | ส่งแจ้งเตือนของกระดิ่งไปที่เครื่อง (ADR 0018) |
 | — | `rate_limit_bucket`, ~~`place_search_cache`~~ (ลบใน 0006) | rate limit ไม่มี Redis (ADR 0002) · Nominatim policy (ADR 0001) — เลิกใช้ R13, ลบ R15 (ADR 0013) |
 | — | `pepper_fingerprint`, `system_heartbeat` | ตรวจ pepper ผิดค่า (ADR 0002 §7.2) · keep-alive Turso (ADR 0001 §3.1) |
 
@@ -585,6 +600,11 @@ Layout `(app)` เรียก `getActor` → anonymous → redirect `/login` ·
 | R10 | `GET /api/me/line` | `self.read` | actor | สถานะเชื่อม LINE ของฉัน (ไม่ส่ง LINE user id ออก) | Platform |
 | R10 | `POST /api/me/line` | `self.update` | actor | สร้างโค้ดเชื่อม (คืนครั้งเดียว · DB เก็บ HMAC · อายุ 10 นาที) → 201 · RL `line:code:create` | Platform |
 | R10 | `DELETE /api/me/line` | `self.update` | actor | ยกเลิกการเชื่อม | Platform |
+| WEB_PUSH | `GET /api/me/push` | `self.read` | actor | `{available, vapidPublicKey, preview, devices:[{id, createdAt, lastSuccessAt, isThisSession}]}` · ไม่มี env VAPID = `available:false`, `vapidPublicKey:null` · ไม่คืน endpoint/คีย์ (ADR 0018 §3) | Platform |
+| WEB_PUSH | `PATCH /api/me/push` | `self.update` | actor | `{preview:'full'\|'hidden'}` (`.strict()`) → `user.push_preview` (D2) · ใช้ได้แม้ไม่มี env VAPID · RL `push:write:u` | Platform |
+| WEB_PUSH | `PUT /api/me/push/subscription` | `self.update` | actor | `{endpoint, keys:{p256dh, auth}, expirationTime?}` (`.strict()`) · upsert ตาม endpoint ผูก session ปัจจุบัน · ตรวจ endpoint (กัน SSRF · `https:` ไม่มี userinfo/พอร์ต/fragment · ≤ 1024 · allowlist โฮสต์ `PUSH_HOST_ALLOWLIST` ใน `src/lib/integrations/push/endpoint.ts`: `push.apple.com` + subdomain · `fcm.googleapis.com` · `updates.push.services.mozilla.com` · `notify.windows.com` + subdomain — นอกจาก Apple ยังต้องยืนยันกับ endpoint จริงบน preview (D7)) + ขนาดคีย์ → 400 `VALIDATION` · เกิน 10 เครื่อง/คน ลบตัว `last_seen_at` เก่าสุด · ไม่มี env = `FEATURE_DISABLED` · RL `push:write:u` · คืน `{device}` | Platform |
+| WEB_PUSH | `DELETE /api/me/push/subscription/:id` | `self.update` | actor | ลบเครื่องของตัวเอง · ของคนอื่น/ไม่มี → 404 `NOT_FOUND` (เท่ากัน) · RL `push:write:u` | Platform |
+| WEB_PUSH | `POST /api/me/push/test` | `self.update` | actor | ส่งข้อความทดสอบไปเครื่องของ session นี้ทันที (ไม่เขียนกระดิ่ง ไม่ผ่าน outbox) → `{sent, failed}` · ไม่มีเครื่องของ session นี้ → 404 · 404/410 จาก push service = ลบ subscription · ไม่มี env = `FEATURE_DISABLED` · RL `push:test:u` | Platform |
 | R18 S1 | `POST /api/appointments/:id/share-link` | `appointment.share.create` | actor | get-or-create ลิงก์ของฉันสำหรับนัดนี้ → `{url, linkId, createdAt, reused}` (กดซ้ำได้ลิงก์เดิม) · สมาชิกทุก role · SA ที่ไม่ใช่สมาชิก 403 · นัดยกเลิก 409 `APPOINTMENT_CANCELLED` · จบแล้ว 409 `APPOINTMENT_PAST` · คนนอก/กลุ่มลบ 404 · RL `share:create:u` · audit `appointment.share.create` (meta `linkId` ไม่มี token) | Platform |
 | R18 S2 | `DELETE /api/appointments/:id/share-links/:lid` | `appointment.share.revoke` | actor | ผู้สร้างลิงก์ · ผู้สร้างนัด · admin/mod · SA (audited) · `:lid` ไม่ใช่ของนัด `:id` → 404 (กัน IDOR) · RL `share:revoke:u` | Platform |
 | R18 S4 | `POST /api/share/join` | `appointment.guest.join` | actor | body `{token}` (`.strict()` · token ไม่อยู่ใน path ของ API) · ผล `{status:'guest'\|'member', appointmentId, joined}` (`joined:false` = เป็นแขก/สมาชิกอยู่แล้ว) · ใช้ไม่ได้ → 404 `SHARE_LINK_INVALID` (ทุกเหตุ body เดียวกัน) / 410 `SHARE_LINK_EXPIRED` · เต็ม → 409 `SHARE_FULL {max:10}` · RL `share:join:u`/`share:join:ip` (นับเฉพาะ token ใช้ไม่ได้) + `share:guest:u` | Platform |
@@ -627,7 +647,7 @@ Layout `(app)` เรียก `getActor` → anonymous → redirect `/login` ·
 | แชร์นัด (R18) | `SHARE_LINK_INVALID`(404 · body เดียวกันทุกเหตุ: ไม่มี/ผิดรูป/ยกเลิก/ผู้สร้างออก/แขกที่ถูกนำออก) `SHARE_LINK_EXPIRED`(410 · ไม่บอกเหตุผล: นัดจบ/ยกเลิก/กลุ่มลบ) `SHARE_FULL`(409 · params `{max: 10}`) — ADR 0016 §5.4, §8.2 |
 ทุกรหัสมีคีย์ `errors.<CODE>` ใน `messages/th.json` และ `en.json` (ADR 0008 เทสต์ข้อ 4)
 
-## 7. ตัวแปร env (ตรงกับ `.env.example` ที่ v1.0.0 — ไม่มีค่าจริง · R16, R17 และ R18 ไม่มีตัวแปรใหม่)
+## 7. ตัวแปร env (ตรงกับ `.env.example` ที่ v1.0.0 — ไม่มีค่าจริง · R16, R17 และ R18 ไม่มีตัวแปรใหม่ · รอบ WEB_PUSH เพิ่ม `VAPID_*` 3 ตัว)
 แหล่งความจริง: `.env.example` (เจ้าของ OPS) + schema zod ใน `src/lib/shared/env.ts` · ขั้นตั้งค่าบน Vercel และวิธีสร้างความลับ: `docs/OPERATIONS.md` (ส่วน C, D, J) · ห้ามใส่ค่าจริงในไฟล์/แชท/PR (กฎ 7)
 
 | ตัวแปร | ต้องมีเมื่อ | ใช้ทำอะไร |
@@ -644,17 +664,20 @@ Layout `(app)` เรียก `getActor` → anonymous → redirect `/login` ·
 | `SERVER_TIMING_ENABLED` | ไม่บังคับ | R7: `true\|false` · ว่าง = เปิดยกเว้น `VERCEL_ENV=production` · header มีแค่จำนวน query + เวลา |
 | `LINE_MESSAGING_ACCESS_TOKEN` | Production เท่านั้น (R10) | Channel access token ของ LINE OA ใช้ Push/Reply · ว่าง = ช่องทาง LINE ปิดเงียบ กระดิ่งทำงานปกติ |
 | `LINE_MESSAGING_CHANNEL_SECRET` | Production เท่านั้น (R10) | ตรวจ `X-Line-Signature` ของ `POST /api/line/webhook` |
+| `VAPID_PUBLIC_KEY` | ไม่บังคับ (WEB_PUSH · ต้องครบทั้ง 3 ตัว `VAPID_*`) | base64url ของ public key P-256 แบบ uncompressed 65 ไบต์ · ไม่ลับ ส่งให้ client ผ่าน server component (ไม่ใช้ `NEXT_PUBLIC_`) · ต้องคู่กับ private key · ไม่มีทั้ง 3 = ช่องทาง Web Push ปิดเงียบ (ไม่เขียน outbox · การ์ดใน `/me` ไม่แสดง) · มีบางตัว/ผิดรูป/ไม่คู่กัน = แอปล้มตอนเริ่ม (ADR 0018 §8) |
+| `VAPID_PRIVATE_KEY` | 〃 | base64url ของ private key P-256 32 ไบต์ · **ลับ** · Preview กับ Production ใช้คู่คีย์แยกกัน |
+| `VAPID_SUBJECT` | 〃 | `https://…` (ไม่ใช่ localhost/loopback) หรือ `mailto:` — Apple ปฏิเสธรูปอื่น |
 
 ไม่ใช้แล้ว (ลบจาก `.env.example`): `PLACE_SEARCH_ENABLED`, `NOMINATIM_BASE_URL`, `NOMINATIM_CONTACT`, `NEXT_PUBLIC_MAP_TILE_URL`, `NEXT_PUBLIC_MAP_ATTRIBUTION` (R13 เอาค้นหาสถานที่/แผนที่ออก) · ไม่ใช้ LINE Login (`LINE_LOGIN_*` ไม่มี — เชื่อมบัญชีด้วยโค้ดในแชท OA ตาม ADR 0011)
 ตัวแปรที่ Vercel ใส่ให้เอง (ไม่อยู่ใน `.env.example`): `VERCEL`, `VERCEL_URL`, `VERCEL_ENV` · เทสต์ (Vitest) สร้าง `TURSO_DATABASE_URL=file:<tmp>` และความลับสุ่มต่อรอบเอง · แอป **ล้มตอนเริ่ม** ถ้าตัวแปร "ต้องมี" หายหรือสั้นเกิน (zod ใน `src/lib/shared/env.ts`) — ยกเว้น pepper ที่ล้มเป็น `AUTH_MAINTENANCE` แทน
 
 ## 8. งานตามเวลา (cron)
-ที่มา: `vercel.json` (OPS) + `.github/workflows/keepalive.yml` (OPS) ที่ v1.0.0 (R16, R17 และ R18 ไม่เปลี่ยนตาราง cron — R16 keepalive แก้เฉพาะ comment เรื่อง repo public · R17 เพิ่มงานลบกลุ่มถาวรใน `/api/cron/daily` เดิม ข้อ 5 · R18 เพิ่มงานลบคำเชิญเก่า (D1) และลิงก์ชวนเก่า (§S7) ข้อ 6–7 ด้านล่าง)
+ที่มา: `vercel.json` (OPS) + `.github/workflows/keepalive.yml` (OPS) ที่ v1.0.0 (R16, R17 และ R18 ไม่เปลี่ยนตาราง cron — R16 keepalive แก้เฉพาะ comment เรื่อง repo public · R17 เพิ่มงานลบกลุ่มถาวรใน `/api/cron/daily` เดิม ข้อ 5 · R18 เพิ่มงานลบคำเชิญเก่า (D1) และลิงก์ชวนเก่า (§S7) ข้อ 6–7 ด้านล่าง · WEB_PUSH ไม่เพิ่ม schedule — เพิ่มงานใน `/api/cron/reminders` และ `/api/cron/daily` เดิม)
 
 | ตัวเรียก | ตาราง | เรียก | หมายเหตุ |
 |---|---|---|---|
 | Vercel Cron Jobs (`crons`) | `0 19 * * *` (19:00 UTC ≈ 02:00 Asia/Bangkok, Hobby คลาดได้ในชั่วโมงนั้น) | `GET /api/cron/daily` | งานรายวันด้านล่าง · ทำงานเฉพาะ production deployment |
-| Vercel Schedules (`schedules.reminders`) | `*/15 * * * *` timezone `Asia/Bangkok` | `GET /api/cron/reminders` | R10 เตือนก่อนนัด 1 วัน / 1 ชม. / ชวนตอบ RSVP แล้วส่งคิว LINE · Hobby มี jitter ในกรอบ 15 นาที · fallback ที่เตรียมไว้ (ยังไม่ใช้): cron-job.org เรียก endpoint เดิม (ADR 0011) |
+| Vercel Schedules (`schedules.reminders`) | `*/15 * * * *` timezone `Asia/Bangkok` | `GET /api/cron/reminders` | R10 เตือนก่อนนัด 1 วัน / 1 ชม. / ชวนตอบ RSVP แล้วส่งคิว LINE · WEB_PUSH: แล้วเก็บตกคิว `web_push` · Hobby มี jitter ในกรอบ 15 นาที · fallback ที่เตรียมไว้ (ยังไม่ใช้): cron-job.org เรียก endpoint เดิม (ADR 0011) |
 | GitHub Actions `keepalive.yml` | `17 */12 * * *` + `workflow_dispatch` | `POST /api/cron/heartbeat` → `GET /api/health` | keep-alive ชั้นที่ 2 ของ Turso + สัญญาณเตือน: ล้ม (exit 1) ถ้า status ≠ 2xx หรือ heartbeat `vercel-cron` เก่ากว่า 48 ชม. → GitHub ส่งอีเมล |
 
 ทุกตัวใช้ `Authorization: Bearer <CRON_SECRET>` (ตรวจแบบ constant-time ใน route wrapper) และทุกงาน idempotent — Vercel อาจยิงซ้ำหรือข้าม
@@ -663,7 +686,7 @@ Layout `(app)` เรียก `getActor` → anonymous → redirect `/login` ·
 0. (ก่อนทุกข้อ) **เขียน** `system_heartbeat('vercel-cron')` — keep-alive ชั้นที่ 1 (ADR 0001 §3.1)
 1. ลบ `session` ที่หมดอายุ · `rate_limit_bucket` ที่ `window_start` เก่ากว่า 2 วัน · `login_throttle` ที่ไม่ล็อกและไม่ขยับ 30 วัน
 2. เปลี่ยนสถานะ `pin_reset_request` (pending/approved) / `group_invite` ที่หมดอายุเป็น `expired` (สำรอง — กลไกหลักคือ lazy)
-3. ลบ `notification` เก่ากว่า 90 วัน · `notification_outbox` สถานะ `sent`/`dead` เก่ากว่า 90 วัน (ไม่แตะ `pending`) · `line_link_code` ที่หมดอายุหรือใช้แล้วเกิน 1 วัน
+3. ลบ `notification` เก่ากว่า 90 วัน · `notification_outbox` สถานะ `sent`/`dead` เก่ากว่า 90 วัน (ไม่แตะ `pending` · **ทุกช่องทาง** LINE + `web_push` — งาน `oldLineOutbox` ชื่อเดิม) · WEB_PUSH: ลบ `push_subscription` ที่ `failure_count` ≥ 10 (`deadPushSubscriptions` · `PUSH_DISPATCH.deleteAfterFailures` · แถว outbox ของเครื่องนั้นหายตาม FK cascade · ADR 0018 §5) · `line_link_code` ที่หมดอายุหรือใช้แล้วเกิน 1 วัน
 4. ลบ `busy_block` ที่จบเกิน 90 วัน แล้วลบ `busy_routine` ที่ `end_date` < วันนี้ − 93 วัน (90 + 3 · `busy_routine_skip` ตาม FK cascade) — ลำดับนี้ทำให้ไม่เหลือแถว busy กำพร้า (ADR 0012 §8)
 5. **R17 — ลบกลุ่มถาวร** (`purgeExpiredGroups` · กำหนดเวลาใน `src/lib/data/group-retention.ts` — `GROUP_RETENTION_START_DATE` 2026-12-01, `GROUP_PURGE_BATCH` 25 · ลบแถวใน `src/lib/data/repos/group-purge.ts`, [ADR 0015](../adr/0015-data-retention-group-restore-purge.md) §4) หลัง batch ข้อ 1–4 (ในโค้ด `maintenance.ts` เรียกว่างานที่ 6) · กลุ่มที่ `max(deleted_at, 2026-12-01 00:00 Asia/Bangkok) + 30 วัน <= now` เก่าสุดก่อน ≤ 25 กลุ่ม/รอบ · **ธุรกรรมเขียนแยกต่อกลุ่ม**: ตรวจเงื่อนไขซ้ำ → ลบ `notification_outbox`/`notification` ที่ `params.groupId` ตรง → R18: `appointment_guest` → `appointment_share_link` (ของนัดในกลุ่ม · แขกก่อนเพราะ FK `link_id`) → `appointment_reminder` → `appointment_rsvp` → `appointment` → `group_invite` → `group_member` → `groups` → audit `group.purge` (actor ระบบ, meta = จำนวนแถวเท่านั้น · R18 เพิ่ม `guests`, `shareLinks`) · คง `audit_log` ไว้ · ผลอยู่ใน `purgedGroups: {groups, failed, remaining}` ของคำตอบ (`remaining` เป็น boolean = ยังมีกลุ่มถึงกำหนดค้าง) · กลุ่มที่ล้ม rollback ทั้งกลุ่มแล้วลองใหม่รอบหน้า · รันซ้ำได้ · แข่งกับการกู้คืน: ฝั่งที่เขียนก่อนชนะ
 6. **R18 D1 — ลบคำเชิญเก่าถาวร** (`purgeOldInvites` ใน `maintenance.ts` · ลบแถวใน `src/lib/data/repos/invite-purge.ts`) หลังข้อ 5 · แถว `group_invite` ทุกสถานะที่ `expires_at <= cutoff` **และ** (`revoked_at IS NULL` หรือ `revoked_at <= cutoff`) = จบไปแล้วเกิน `INVITE_RETENTION_DAYS` 30 วัน (boss B1) · `cutoff = addDaysAt(now, −30, Asia/Bangkok)` จาก `src/lib/calendar` (กฎ 9) · คำเชิญ active ที่ยังไม่หมดอายุไม่มีทางเข้าเงื่อนไข · ชุดละ `INVITE_PURGE_BATCH` 200 แถว ≤ `INVITE_PURGE_MAX_BATCHES` 10 ชุด/รอบ แต่ละชุดเป็นธุรกรรมเขียนของตัวเอง (ชุดล้ม → log รหัส error แล้วหยุดรอบนี้ ไม่ทำให้ cron ล้ม) · **ก่อนลบในธุรกรรมเดียวกัน** ประทับ `inviterId`/`inviteeId` ลง `notification.params` ของ `group.invite.received`/`accepted`/`declined` ที่อ้างคำเชิญเหล่านั้น เพื่อให้ลบบัญชีภายหลังยังล้างชื่อในแจ้งเตือนได้ (R18_CONTRACT §7.1 · คีย์ภายใน ไม่ออกทาง API) · `audit_log` ที่อ้าง id คำเชิญคงไว้ (เป็นข้อความ ไม่มี FK) · ผล `purgedInvites` (จำนวน)
@@ -672,7 +695,7 @@ Layout `(app)` เรียก `getActor` → anonymous → redirect `/login` ·
 - ~~ลบ `place_search_cache` เก่ากว่า 30 วัน~~ — ลบพร้อมตารางใน migration 0006 (ADR 0013)
 - ตรวจ fingerprint pepper (ADR 0002 §7.1–7.2) อยู่ที่ `GET /api/health` (`checks.pepper`, keepalive เรียกทุก 12 ชม.) และ fail closed ตอน login (`src/lib/auth/pepper.ts`) — ไม่ได้อยู่ใน cron รายวัน
 
-**งานของ `/api/cron/reminders`** (`src/lib/data/services/reminders.ts`, ADR 0011): ต่อรอบตรวจนัด ≤ 500 · เขียนการเตือน ≤ 40 คู่ (นัด, ชนิด) · งบเวลา 20 วินาที · กันซ้ำด้วย PK ของ `appointment_reminder` ในธุรกรรมเดียวกับ `notify()` · จากนั้นส่ง `notification_outbox` ทาง LINE ≤ 40 แถว/รอบ (retry ≤ 5 ครั้ง backoff 2^attempts นาที)
+**งานของ `/api/cron/reminders`** (`src/lib/data/services/reminders.ts`, ADR 0011): ต่อรอบตรวจนัด ≤ 500 · เขียนการเตือน ≤ 40 คู่ (นัด, ชนิด) · งบเวลา 20 วินาที · กันซ้ำด้วย PK ของ `appointment_reminder` ในธุรกรรมเดียวกับ `notify()` · จากนั้นส่ง `notification_outbox` ทาง LINE ≤ 40 แถว/รอบ (retry ≤ 5 ครั้ง backoff 2^attempts นาที) · **WEB_PUSH** ([ADR 0018](../adr/0018-web-push.md) §5): หลัง LINE ส่งแถว `web_push` ที่ค้าง (ที่ `after()` ไม่ได้ส่งหรือล้ม) ด้วย `dispatchWebPush` (`src/lib/integrations/push/dispatch.ts`) ≤ `PUSH_DISPATCH.perRun` 60 แถว/รอบ ภายใต้งบเวลาเดียวกันของรอบ — หมดเวลา/เหลือ = รอบถัดไป (`more: true`) · คำตอบ (`ReminderCronResult`) มีฟิลด์ `push: {enabled, sent, retried, dead, stale, gone, more}` (จำนวนล้วน ไม่มี endpoint/ข้อมูลคน) · ไม่มี env VAPID = `enabled: false` ไม่ส่ง
 **เพดาน LINE** (`LINE_SEND_CAPS` ใน `src/lib/shared/limits.ts`, นับจากแถว `notification_outbox` ในคำสั่งจองแถวเดียวกัน ไม่มีตารางนับแยก): ต่อ (นัด, ชนิด, ผู้รับ) 2 · ต่อผู้รับ 6 ต่อ 24 ชม. · **รวมทั้ง OA 300 push ต่อเดือนปฏิทิน (Asia/Bangkok)** (R15b, v0.13.0) — เกิน = แถวนั้น `dead` รหัส `LINE_CAP`/`LINE_OA_CAP` ไม่ push · กระดิ่งในแอปไม่กระทบ · LINE ตอบ 429 monthly limit → `dead` ทั้งคิวจนสิ้นเดือน
 
 **repo เป็น public แล้ว** — GitHub ปิด scheduled workflow อัตโนมัติเมื่อ repo สาธารณะไม่มี activity 60 วัน → keepalive หยุดเงียบ (ไม่มีอีเมล "workflow ล้ม") · วิธีกันและวิธีเปิดคืนอยู่ใน `docs/OPERATIONS.md` ส่วน E · แหล่ง: GitHub Docs "Disabling and enabling a workflow" — "In a public repository, scheduled workflows are automatically disabled when no repository activity has occurred in 60 days." (https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/disabling-and-enabling-a-workflow, เข้าถึง 2026-11-18) · ชั้นที่ 1 (Vercel cron) ยังเขียน heartbeat ทุกวันจึงยัง keep-alive Turso ได้ แต่จะเสียสัญญาณเตือนเมื่อ Vercel cron หยุด · ไฟล์ workflow ยังต้อง push จากบัญชี boss และเปิดแจ้งเตือน Actions ทางอีเมล
@@ -716,7 +739,7 @@ Layout `(app)` เรียก `getActor` → anonymous → redirect `/login` ·
 - [A1] Apple — Safari Web Content Guide: Configuring Web Applications (`apple-touch-icon` + sizes, `apple-mobile-web-app-capable`, status-bar-style · เอกสาร archive อัปเดต 2016-12-12 ใช้เป็นประวัติ) — https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html
 - [A2] WebKit — WebKit Features in Safari 26.0 ("By default, every website added to the Home Screen opens as a web app"; manifest ยังใช้ไอคอน) — https://webkit.org/blog/17333/webkit-features-in-safari-26-0/
 
-## 11. Rate limit ที่ wrapper + ข้อจำกัดที่รู้ (R16 · R18)
+## 11. Rate limit ที่ wrapper + ข้อจำกัดที่รู้ (R16 · R18 · WEB_PUSH)
 ที่มา: [R16_CONTRACT](../contracts/R16_CONTRACT.md) §1 (H1–H6), §5 (ผลตัดสิน boss 2026-11-18), §6 · อ่านโค้ด `feat/r16-cleanup` 2026-11-19 (`git diff 9db2c08..HEAD -- src`) · R18: [R18_CONTRACT](../contracts/R18_CONTRACT.md) §2 H1–H3, §S · อ่านโค้ด `feat/r18-v1` ที่ `091a2d4` (2026-11-22)
 
 ### 11.1 ถัง rate limit ใหม่ (`src/lib/shared/limits.ts` — เก็บใน `rate_limit_bucket` เหมือนถังอื่น นับรวมข้าม instance)
@@ -755,6 +778,12 @@ Layout `(app)` เรียก `getActor` → anonymous → redirect `/login` ·
 | `share:view:ip` | 120 / 15 นาที / IP | 〃 | ทุกการเรนเดอร์หน้า `/i/[token]` (หน้า RSC จองเอง — ข้อยกเว้นของ "หน้า Server Component ไม่นับถัง" ในข้อ 11.3/security-r16 Info 3) · เกิน → หน้า "ลองใหม่ภายหลัง" ไม่มีข้อมูลนัด |
 | `share:guest:remove:u` | 60 / 10 นาที / ผู้ใช้ | 〃 | สมาชิกนำแขกออก หลังด่านสิทธิ์ |
 | (แขกตอบ RSVP) | `appt:rsvp` เดิม 120 / 10 นาที | `APPOINTMENT_WRITE_RATE_LIMITS.rsvp` | ถังเดียวกับสมาชิก |
+
+### 11.5 ถัง rate limit ของ Web Push (รอบ WEB_PUSH · [ADR 0018](../adr/0018-web-push.md) §7 · อยู่ใน `rate_limit_bucket` เดิม)
+| prefix | เพดาน | ที่ประกาศ | นับ |
+|---|---|---|---|
+| `push:write:u` | 20 / 10 นาที / ผู้ใช้ | `PUSH_RATE_LIMITS.write` (`src/lib/shared/limits.ts`) · จองใน `src/lib/data/services/push.ts` ผ่าน `takeSlots` | `PUT /api/me/push/subscription` + `DELETE /api/me/push/subscription/:id` + `PATCH /api/me/push` (ถังเดียว) |
+| `push:test:u` | 3 / 10 นาที / ผู้ใช้ | `PUSH_RATE_LIMITS.test` | `POST /api/me/push/test` |
 
 - **H2 — pre-check ก่อนคิว `serialized`:** อ่านถังแบบไม่เขียน (peek) ก่อนเข้าคิว ถ้าถังใดเต็มอยู่แล้ว → 429 ทันที · ถัง `share:*` ใช้ `precheckRates` (`src/lib/auth/throttle.ts`) ผ่าน `takeSlots` (`src/lib/data/rate-slots.ts`) · การใช้โค้ดเชิญ peek เองใน `redeemInviteCode` (`src/lib/data/services/invites.ts`): `redeem:ip`/`redeem:u` เต็ม → 429 · `redeem:all` เต็ม → 429 เฉพาะเมื่อถัง IP หรือผู้ใช้ของผู้เรียก > 0 · ไม่ได้แทนการจองจริง (ยังจองแบบอะตอมมิกใน `serialized` เหมือนเดิม — pre-check เป็นแค่ทางลัดราคาถูก การล็อกเดิมไม่เปลี่ยน) · เทสต์ `tests/auth/redeem-limits.test.ts`, `tests/auth/share-rate-limits.test.ts`
 - ไม่มีถังรวมทั้งระบบสำหรับ `share:join` (ตั้งใจ): token 128 บิตเดาออนไลน์ไม่ได้ ต่างจากโค้ดเชิญ ~39.6 บิต (คอมเมนต์ใน `throttle.ts`)

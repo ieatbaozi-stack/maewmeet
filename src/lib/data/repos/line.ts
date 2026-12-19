@@ -88,8 +88,9 @@ export async function unlinkByLineUser(db: DbOrTx, lineUserId: string, now: numb
   return true;
 }
 
+/** คิว LINE ที่ค้างของผู้ใช้ — Web Push: ไม่แตะแถว web_push (ช่องทางแยกกัน D3) */
 export async function deletePendingOutboxOfUser(db: DbOrTx, userId: string): Promise<void> {
-  await db.delete(notificationOutbox).where(and(eq(notificationOutbox.userId, userId), eq(notificationOutbox.status, 'pending')));
+  await db.delete(notificationOutbox).where(and(eq(notificationOutbox.userId, userId), eq(notificationOutbox.status, 'pending'), eq(notificationOutbox.channel, 'line')));
 }
 
 // ───────── outbox ─────────
@@ -131,6 +132,7 @@ export async function listDueLineOutbox(db: DbOrTx, now: number, limit: number, 
 
 /**
  * จองรอบส่ง: เพิ่ม attempts + ตั้งเวลาลองใหม่ไว้ล่วงหน้า — คำสั่งเดียว รันพร้อมกันได้ผู้ชนะคนเดียว · ล้มกลางทาง = ลองรอบถัดไป (retry key เดิม LINE ไม่ส่งซ้ำ)
+ * Web Push: นับเฉพาะแถว channel = 'line' (แถว web_push ไม่กินเพดาน LINE)
  * เพดาน LINE_SEND_CAPS อยู่ในคำสั่งเดียวกัน (กัน race ข้าม instance): นับแถวอื่นที่ส่งแล้วใน 24 ชม. + แถวที่จองแล้วแต่ยังไม่จบ (attempts > 0) · แถวตัวเองไม่นับ
  * R15b B6: + เพดานรวม OA ต่อเดือน (oaPerMonth) ในคำสั่งเดียวกัน — ไม่มี check-then-act
  * คืน false = แพ้การจอง หรือเกินเพดาน (แยกด้วย capOutboxRow)
@@ -153,8 +155,8 @@ export async function claimOutboxRow(
         eq(notificationOutbox.status, 'pending'),
         eq(notificationOutbox.attempts, row.attempts),
         lte(notificationOutbox.nextAttemptAt, now),
-        sql`(SELECT count(*) FROM notification_outbox o WHERE o.user_id = ${row.userId} AND o.id <> ${row.id} AND ${counted}) < ${LINE_SEND_CAPS.perUser}`,
-        sql`(SELECT count(*) FROM notification_outbox o WHERE o.user_id = ${row.userId} AND o.id <> ${row.id} AND ${counted}
+        sql`(SELECT count(*) FROM notification_outbox o WHERE o.channel = 'line' AND o.user_id = ${row.userId} AND o.id <> ${row.id} AND ${counted}) < ${LINE_SEND_CAPS.perUser}`,
+        sql`(SELECT count(*) FROM notification_outbox o WHERE o.channel = 'line' AND o.user_id = ${row.userId} AND o.id <> ${row.id} AND ${counted}
               AND json_extract(o.payload, '$.kind') = ${target.kind} AND json_extract(o.payload, '$.params.appointmentId') = ${target.appointmentId}) < ${LINE_SEND_CAPS.perAppointmentKindUser}`,
         sql`${oaMonthCount(row.id, monthStart)} < ${LINE_SEND_CAPS.oaPerMonth}`,
       ),

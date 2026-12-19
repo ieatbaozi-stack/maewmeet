@@ -5,6 +5,7 @@ import { useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { PinPad } from "@/components/auth/PinPad";
 import { Icon } from "@/components/icons/Icon";
+import { unsubscribeBestEffort } from "@/components/push/push-client";
 import { Name } from "@/components/Name";
 import { Sheet } from "@/components/shell/Sheet";
 import { normalizeUsername } from "@/lib/auth/pin-rules";
@@ -38,7 +39,8 @@ export function DeleteAccountSheet({ username, onClose }: { username: string; on
 
   function toLogin() {
     // P3 (#63): นำทางเต็มหน้า — router cache/หน่วยความจำฝั่ง client ของคนเดิมหายหมด (กด Back แล้วไม่เห็นข้อมูลเดิม)
-    window.location.replace("/login");
+    // ADR 0018 §2: ยกเลิก push ของเครื่องนี้แบบ best-effort (timeout สั้น · ไม่บล็อก) ก่อนออก
+    void unsubscribeBestEffort().finally(() => window.location.replace("/login"));
   }
 
   async function submit(value: string) {

@@ -3,12 +3,17 @@
 //  - ผู้ก่อเหตุไม่ได้รับแจ้งของตัวเอง: ผู้เรียกกรองออกจาก userIds (ADR 0007 §1)
 //  - เขียนล้ม → โยน → transaction ของเหตุการณ์หลัก rollback ทั้งก้อน (ADR 0007 test 4)
 //  - เพิ่มชนิดใหม่ = เพิ่มใน union + ตาราง params + คีย์ข้อความ th/en (เทสต์วนจาก NOTIFICATION_KINDS) + เสนอ Lead/ADR ก่อน
+//  - Web Push (ADR 0018 §5 · D5 ทุกชนิด): มี env VAPID → outbox channel 'web_push' แถวละ (แถวกระดิ่ง × เครื่องของผู้รับ) ในธุรกรรมเดียวกัน แล้วสั่งส่งด้วย after()
+//    ผู้รับ = ผู้ที่ได้แถวกระดิ่งจริง (หลังเพดาน unread/การแทนที่) · ไม่มี env = ไม่เขียน · LINE ไม่เปลี่ยน (D3)
 //  - R11 §1: appointment.updated / appointment.rsvp_changed แทนที่รายการที่ยังไม่อ่านของเหตุการณ์เดียวกัน (updated รวม changes กับของเดิม) · appointment.cancelled เข้า LINE เฉพาะ lineUserIds (แคบกว่ากระดิ่ง) และมีเพดาน unread ต่อกลุ่มแยกจาก created
 import type { DbOrTx } from '@/db/client';
 import type { RsvpResponse } from '@/lib/data/repos/appointment';
 import { insertLineOutboxRows, usersWithLine } from '@/lib/data/repos/line';
 import { deleteUnreadEventRows, insertNotificationRows, usersUnderUnreadCap, type UnreadCappedKind } from '@/lib/data/repos/notification';
+import { insertPushOutboxRows, pushSubscriptionsOfUsers } from '@/lib/data/repos/push';
 import { lineConfig } from '@/lib/integrations/line/config';
+import { vapidConfig } from '@/lib/integrations/push/config';
+import { dispatchWebPushAfterResponse } from '@/lib/integrations/push/dispatch-after';
 import { getEnv } from '@/lib/shared/env';
 import { newId } from '@/lib/shared/id';
 import { APPOINTMENT_NOTIFY_UNREAD_PER_GROUP_MAX } from '@/lib/shared/limits';
@@ -145,7 +150,7 @@ function mergeChanges(previous: UpdateChanges, next: UpdateChanges): UpdateChang
 }
 
 /**
- * แทนที่รายการที่ยังไม่อ่านของเหตุการณ์เดียวกัน — ลบแถวเก่าก่อนเขียนใหม่ใน transaction เดียว (ชนิดเหล่านี้ไม่มีแถว outbox)
+ * แทนที่รายการที่ยังไม่อ่านของเหตุการณ์เดียวกัน — ลบแถวเก่าก่อนเขียนใหม่ใน transaction เดียว (ชนิดเหล่านี้ไม่มีแถว LINE · แถว web_push ของแถวเก่าได้ notification_id = NULL → dispatcher ตัดเป็น SUPERSEDED)
  * คืน changes ที่รวมแล้วต่อผู้รับ (แต่ละคนอ่านไม่พร้อมกัน ค่าจึงต่างกันได้) · ค่าอื่นของแถวใหม่ (startAt ฯลฯ) เป็นค่าล่าสุด
  */
 async function replaceUnread(tx: DbOrTx, kind: NotificationKind, userIds: readonly string[], params: Record<string, unknown>): Promise<Map<string, UpdateChanges>> {
@@ -216,6 +221,14 @@ export async function notify<K extends NotificationKind>(
         })),
       now,
     );
+  }
+  // ADR 0018 §5: web_push — ทุกชนิด (D5) · payload = {kind} อ่านเนื้อหาจากแถวกระดิ่งตอนส่ง
+  if (vapidConfig(getEnv()) !== null) {
+    const byUser = new Map(rows.map((r) => [r.userId, r]));
+    const subs = await pushSubscriptionsOfUsers(tx, userIds);
+    const pushRows = subs.map((s) => ({ id: newId(), notificationId: byUser.get(s.userId)!.id, userId: s.userId, pushSubscriptionId: s.id, kind: input.kind }));
+    await insertPushOutboxRows(tx, pushRows, now);
+    dispatchWebPushAfterResponse(pushRows.map((r) => r.id));
   }
   return userIds.length;
 }

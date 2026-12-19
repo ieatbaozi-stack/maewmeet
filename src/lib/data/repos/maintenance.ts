@@ -16,13 +16,14 @@ import {
 import type { Db } from '@/db/client';
 import { addDays, DEFAULT_TZ, todayIn } from '@/lib/calendar';
 import { DAY_MS } from '@/lib/shared/clock';
-import { BUSY_RETENTION_DAYS } from '@/lib/shared/limits';
+import { BUSY_RETENTION_DAYS, PUSH_DISPATCH } from '@/lib/shared/limits';
+import { deadPushSubscriptionsStatement } from './push';
 
 export const RETENTION = {
   rateLimitBucketMs: 2 * DAY_MS, // §8.1
   loginThrottleIdleMs: 30 * DAY_MS, // §8.1
   notificationMs: 90 * DAY_MS, // §8.3
-  lineOutboxMs: 90 * DAY_MS, // R10 §1.4: sent/dead เท่าอายุกระดิ่ง (ADR 0007) · pending ไม่แตะ
+  lineOutboxMs: 90 * DAY_MS, // R10 §1.4: sent/dead เท่าอายุกระดิ่ง (ADR 0007) · pending ไม่แตะ · ใช้กับทุกช่องทาง (LINE + web_push — ADR 0018 §5)
   lineLinkCodeMs: DAY_MS, // R10: โค้ดหมดอายุ/ใช้แล้ว
   busyEndedMs: BUSY_RETENTION_DAYS * DAY_MS, // R3 H1: busy ที่จบนานกว่านี้ (เกินหน้าต่างแก้ย้อนหลังมาก) ลบถาวร
   routineMarginDays: 3, // R14: กฎ routine ลบเมื่อ end_date < วันนี้ − (90 + 3) วัน — ดู oldBusyRoutines
@@ -66,6 +67,8 @@ export function maintenanceStatements(db: Db, now: number) {
     oldLineOutbox: db
       .delete(notificationOutbox)
       .where(and(inArray(notificationOutbox.status, ['sent', 'dead']), lt(notificationOutbox.createdAt, now - RETENTION.lineOutboxMs))),
+    // Web Push (ADR 0018 §5): subscription ที่ล้มติดกัน ≥ 10 ครั้ง (outbox ของเครื่องนั้นหายตาม cascade)
+    deadPushSubscriptions: deadPushSubscriptionsStatement(db, PUSH_DISPATCH.deleteAfterFailures),
     staleLineLinkCodes: db
       .delete(lineLinkCode)
       .where(or(lt(lineLinkCode.expiresAt, now - RETENTION.lineLinkCodeMs), and(isNotNull(lineLinkCode.usedAt), lt(lineLinkCode.usedAt, now - RETENTION.lineLinkCodeMs)))),

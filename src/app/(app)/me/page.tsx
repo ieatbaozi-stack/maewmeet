@@ -9,6 +9,7 @@ import { AccountSection } from "@/components/account/AccountSection";
 import { AccountActions } from "@/components/auth/AccountActions";
 import { Aurora } from "@/components/brand";
 import { Icon } from "@/components/icons/Icon";
+import { PushSection } from "@/components/push/PushSection";
 import { PrefsSettings } from "@/components/prefs/PrefsSettings";
 import { TopBar } from "@/components/shell/TopBar";
 import { THEME_COOKIE, parseLocale, parseTheme } from "@/i18n/config";
@@ -61,6 +62,7 @@ export default async function MePage() {
         <PrefsSettings current={{ locale, theme }} />
         <AccountActions />
         <LineSection />
+        <PushSection />
         {user.isAdmin ? (
           <section className="settings" aria-labelledby="me-admin">
             <h2 className="h-section" id="me-admin">
