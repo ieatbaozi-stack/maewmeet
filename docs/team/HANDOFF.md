@@ -1,7 +1,7 @@
 # HANDOFF — สถานะล่าสุดสำหรับเครื่องมือใดก็ได้ที่เพิ่งเปิด repo
 
-> อัปเดต: 2026-12-08 (เวลาไทย) โดย secretary (Claude Code · Claude Haiku 5.5) · ตรวจจาก `main` `79437e0`, `git log`, `git tag`, `gh repo view`, `gh pr list`, `gh api …/automated-security-fixes`, `gh api …/dependabot/alerts`
-> **รอบที่กำลังทำ:** Web Push บน branch `feat/web-push` (ยังไม่มี PR · contract [WEB_PUSH_CONTRACT.md](../contracts/WEB_PUSH_CONTRACT.md) · ADR [0018](../adr/0018-web-push.md)) · รอบ Perf/UX ออกแล้วใน v1.3.0 (PR #71) · backlog [GitHub Issue #67](https://github.com/ieatbaozi-stack/maewmeet/issues/67) (สถานะยังไม่ได้ตรวจในรอบนี้) · repo เป็น **Public แล้ว** (2026-12-06) · **นโยบาย Dependabot: security updates + auto-merge patch/minor** (boss ตัดสิน 2026-12-06 · §4)
+> อัปเดต: 2026-12-19 (เวลาไทย) โดย secretary (Antigravity · Gemini 4 Neon) · ตรวจจาก `main` `79437e0`, `git log`, `docs/reports/{qa,security}-web-push.md`
+> **รอบที่กำลังทำ:** Web Push บน branch `feat/web-push` (กำลังเปิด PR · contract [WEB_PUSH_CONTRACT.md](../contracts/WEB_PUSH_CONTRACT.md) · ADR [0018](../adr/0018-web-push.md)) · รอบ Perf/UX ออกแล้วใน v1.3.0 (PR #71) · backlog [GitHub Issue #67](https://github.com/ieatbaozi-stack/maewmeet/issues/67) · repo เป็น **Public แล้ว** (2026-12-06) · **นโยบาย Dependabot: security updates + auto-merge patch/minor** (boss ตัดสิน 2026-12-06 · §4)
 > **กติกา:** อัปเดตไฟล์นี้พร้อม PR งานหลัก · เมื่อ boss รัน `scripts/release.ts <ver>` สคริปต์จะขยับเลขรุ่นในไฟล์นี้ให้อัตโนมัติ (ไม่ต้องเปิด PR เอกสารตามหลัง release หรือ PR จด `/api/health`)
 
 ## 1. Production
@@ -66,7 +66,7 @@
 - **เทสต์ไม่นิ่ง #64** (`r6e-loading.spec.ts:155`) — issue CLOSED แก้ใน PR #70 · ผล CI ของ `3ab17eb` ยังไม่ได้ตรวจในรอบนี้
 
 ## 5. รอบปัจจุบัน
-- **รอบที่กำลังทำ: Web Push** (branch `feat/web-push` จาก `main` `79437e0` · ยังไม่มี PR) · ลำดับ: test → qa ตรวจอิสระ → security ตรวจอิสระ (ระดับ B) → boss ใส่คีย์ VAPID บน preview + รัน migration `0008` บน preview → boss ลองมือถือจริง (D7) → main เปิด PR → boss รัน migration prod + merge · เลขรุ่นที่เสนอ **v1.4.0** · รายละเอียดดู [PROGRESS.md](PROGRESS.md) หัวข้อ "เหลือ" · สถานะละเอียดดู [PROGRESS.md](PROGRESS.md) หัวข้อ "รอบ Perf/UX"
+- **รอบที่กำลังทำ: Web Push** (branch `feat/web-push` จาก `main` `79437e0` · ผ่าน `qa` + `security` ทั้งรอบเต็มและรอบตรวจซ้ำ `599870f`/`a8aad74` แล้ว · boss รัน migration `0008` บน preview แล้ว 2026-12-19 และตัดสินใจข้ามการทดสอบมือ preview ไปทดสอบบน production หลัง merge) · เหลือ: CI PR เขียว → boss ตั้ง env VAPID Production + รัน migration `0008` บน prod → boss merge → ออกรุ่น **v1.4.0** → ทดสอบบนมือถือจริงบน production · รายละเอียดดู [PROGRESS.md](PROGRESS.md) หัวข้อ "เหลือ"
 - โปรเจกต์ยังอยู่ในโหมดดูแล (maintenance mode) · v1.3.0 เป็นรุ่นล่าสุดที่ออกแล้ว
 - **งานถัดไปที่ boss จดไว้:** ลื่นขึ้น/เร็วขึ้นทั้งหน้าบ้านและหลังบ้าน โดยความถูกต้องและความปลอดภัยเท่าเดิม → **[GitHub Issue #67](https://github.com/ieatbaozi-stack/maewmeet/issues/67)** (ใบหลัก) · รายการย่อย #61–#66 · หน้าชี้ทาง [NEXT_PERF_BACKLOG.md](NEXT_PERF_BACKLOG.md) (ยังไม่มี contract · รายการที่ต้องให้ boss ตัดสินอยู่ที่ #66) · รวมแก้เทสต์ไม่นิ่ง `r6e-loading.spec.ts:155` (#64) ไว้ในรอบเดียวกัน
 - งานอื่นนอกจากนี้เกิดจากบั๊ก/security หรือที่ boss เห็นชอบแล้วเท่านั้น

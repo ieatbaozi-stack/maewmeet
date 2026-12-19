@@ -1,18 +1,18 @@
 # PROGRESS — ความคืบหน้า maewmeet
 
 > ผู้ดูแล: `secretary` (อัปเดตทุกครั้งที่จบขั้นตอนสำคัญ) · รายละเอียด: [CHANGELOG.md](../../CHANGELOG.md) · งานถัดไป: [GitHub Issue #67](https://github.com/ieatbaozi-stack/maewmeet/issues/67) · [docs/NEXT_PHASE.md](../NEXT_PHASE.md)
-> อัปเดตล่าสุด: 2026-12-08 (เวลาไทย) · **รุ่นล่าสุดที่ออกแล้ว: v1.3.0** (ดูรายละเอียด tag/วันที่ใน `CHANGELOG.md`) · **โปรเจกต์ปิดรอบ R0–R18 · เข้าโหมดดูแล (maintenance mode)**
+> อัปเดตล่าสุด: 2026-12-19 (เวลาไทย) · **รุ่นล่าสุดที่ออกแล้ว: v1.3.0** (ดูรายละเอียด tag/วันที่ใน `CHANGELOG.md`) · **โปรเจกต์ปิดรอบ R0–R18 · เข้าโหมดดูแล (maintenance mode)**
 
 > **วิธีอ่านไฟล์นี้:** สถานะจริงอยู่ที่หัวข้อ **สถานะปัจจุบัน** และ **เหลือ** (ตรวจกับ git log, `gh`, CHANGELOG เมื่อ 2026-12-06) · ประวัติรอบเดิมทั้งหมดอยู่ใน [PROGRESS_ARCHIVE.md](PROGRESS_ARCHIVE.md) (คำต่อคำ)
 
-## สถานะปัจจุบัน — 2026-12-08 (v1.3.0 ออกแล้ว · รอบ Web Push บน `feat/web-push` ยังไม่มี PR)
-- **รุ่นล่าสุดที่ออกแล้ว: v1.3.0** — tag `v1.3.0` → `79437e0` `chore(release): v1.3.0` · CHANGELOG `[1.3.0] - 2026-12-07` · `package.json` = `1.3.0` (ตรวจ `git tag` / `git log` / `package.json` 2026-12-08)
+## สถานะปัจจุบัน — 2026-12-19 (v1.3.0 ออกแล้ว · รอบ Web Push บน `feat/web-push` พร้อมเปิด PR)
+- **รุ่นล่าสุดที่ออกแล้ว: v1.3.0** — tag `v1.3.0` → `79437e0` `chore(release): v1.3.0` · CHANGELOG `[1.3.0] - 2026-12-07` · `package.json` = `1.3.0` (ตรวจ `git tag` / `git log` / `package.json` 2026-12-19)
 - **main = `79437e0`** · PR #71 `feat/perf-ux` (Perf/UX + research Web Push) MERGED `e4f1a4e` (2026-12-07 09:18 UTC) → อยู่ใน v1.3.0 (ตรวจ `gh pr view 71`)
 - **prod `/api/health`:** main รายงานว่า = 1.3.0 แล้ว (ตรวจ 2026-12-07) · **secretary ยังไม่ได้ตรวจซ้ำ** (ยังไม่ยืนยันในรอบนี้)
 - **รุ่นที่ boss ทดสอบบนเครื่องจริงล่าสุด:** รอบ Perf/UX (iPhone) — "โดยรวมโอเค ยังไม่ไวขึ้นขนาดนั้น" (boss 2026-12-07)
-- **รอบที่กำลังทำ: Web Push (แจ้งเตือนบนมือถือ)** — branch `feat/web-push` จาก `main` `79437e0` · 14 commit (`git log --oneline main..feat/web-push`) · contract [WEB_PUSH_CONTRACT.md](../contracts/WEB_PUSH_CONTRACT.md) boss เห็นชอบ 2026-12-08 · ADR [0018 Accepted](../adr/0018-web-push.md) (D1–D7 ตัดสินแล้ว) · เลขรุ่นที่เสนอ **v1.4.0** (MINOR)
-- **ระดับงาน B** (api + schema + ข้อมูลคน + session) → ต้องมี qa + security · มี **migration `0008`** + **env ใหม่ 3 ค่า** (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) + dependency `web-push` → boss รัน migration บน preview ก่อน merge
-- **ยังไม่มี PR** · ยังไม่มีหลักฐานว่ารัน migration `0008` กับฐานใดแล้ว (ยังไม่ยืนยัน)
+- **รอบที่กำลังทำ: Web Push (แจ้งเตือนบนมือถือ)** — branch `feat/web-push` จาก `main` `79437e0` (push ขึ้น `origin/feat/web-push` แล้ว) · contract [WEB_PUSH_CONTRACT.md](../contracts/WEB_PUSH_CONTRACT.md) boss เห็นชอบ 2026-12-08 · ADR [0018 Accepted](../adr/0018-web-push.md) (D1–D7 ตัดสินแล้ว) · เลขรุ่นที่เสนอ **v1.4.0** (MINOR)
+- **ระดับงาน B** (api + schema + ข้อมูลคน + session) · มี **migration `0008`** + **env ใหม่ 3 ค่า** (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) + dependency `web-push` · **qa** ([qa-web-push.md](../reports/qa-web-push.md)) และ **security** ([security-web-push.md](../reports/security-web-push.md)) ผ่านทั้งรอบเต็ม (Claude Opus 5.5) และรอบตรวจซ้ำส่วนแก้ท้ายรอบ (`599870f`, `a8aad74` · Antigravity ข้ามโมเดลตามที่ boss ยกเว้น)
+- **migration `0008`:** boss ตั้ง env Preview + รัน `npx drizzle-kit migrate` บนฐาน preview แล้ว (2026-12-19) · ฐาน prod ยังต้องรันก่อน merge · **boss ตัดสินใจข้ามการทดสอบมือบน preview (D7) และจะทดสอบบน production โดยตรงหลัง merge** (2026-12-19)
 - **ประวัติรอบก่อนหน้า:** ดู [PROGRESS_ARCHIVE.md](PROGRESS_ARCHIVE.md) และ [CHANGELOG.md](../../CHANGELOG.md)
 
 ## รอบ Perf/UX — ออกแล้วใน v1.3.0 (PR #71 MERGED `e4f1a4e`)
@@ -25,20 +25,17 @@
 - **ยังไม่ได้วัดในไฟล์ baseline:** เครือข่ายจริง · Turso จริง · WebKit/Safari · cold load · viewport 375/768 · ธีมมืด/EN
 - ผลผู้ตรวจอิสระ: [qa-perf-ux.md](../reports/qa-perf-ux.md) · [security-perf-ux.md](../reports/security-perf-ux.md)
 
-## เหลือ (ตรวจ 2026-12-08)
+## เหลือ (ตรวจ 2026-12-19)
 
 ### 1. ระดับเครื่อง boss (ไม่บล็อกรุ่น)
 - **เครื่อง boss:** ติดตั้ง Node 24 (เครื่องเป็น v26 ทำให้ `tests/ops/health.test.ts` ล้ม) · ติดตั้ง Python (ใช้กับ `tests/calendar/free-time.test.ts` oracle.py) — ยังไม่ได้ยืนยันซ้ำในรอบนี้ ตามบันทึก 2026-11-29
 
 ### 2. งาน Web Push (`feat/web-push`) ตามลำดับ
-1. **test** — มีไฟล์เทสต์บน branch (`tests/notifications/web-push*.test.ts`, `tests/ui/push-*.test.ts`, `tests/i18n/push-messages.test.ts`, `tests/e2e/web-push.spec.ts`) · ยังไม่ได้ยืนยันว่าครบเกณฑ์ ADR 0018 ข้อ 1–9 และยังไม่ได้รันชุดเต็มในรอบนี้
-2. **qa** ตรวจอิสระ: รันทุกขั้นของ CI (รวม `check-style-literals.sh`) · TH/EN × สว่าง/มืด × 375/390/768 · a11y — ยังไม่ได้รัน
-3. **security** ตรวจอิสระ → `docs/reports/security-web-push.md` — ยังไม่ได้รัน
-4. **boss** สร้างคีย์ VAPID 2 คู่ (Preview กับ Production แยกกัน) ใส่ Vercel · รัน migration `0008` กับ **preview** (ตาม WEB_PUSH_CONTRACT §3 และ OPERATIONS L1.1)
-5. **boss** ลองบนมือถือจริงบน preview (D7): ติดตั้ง → เปิดแจ้งเตือน → ล็อกจอ → สร้างนัดจากอีกบัญชี → ต้องเด้ง → แตะแล้วเปิดหน้านัด → logout แล้วต้องไม่เด้ง
-6. **main** เปิด PR เข้า `main` พร้อม Handoff ของทุกบทบาท
-7. **boss** รัน migration `0008` กับ **prod** แล้ว merge · เลขรุ่นที่เสนอ v1.4.0 (boss รัน `scripts/release.ts` เอง)
-- ⚠ **ข้อขัดแย้งเอกสาร (รอ main ตัดสิน):** `docs/OPERATIONS.md` L1.2–L1.5 ระบุให้สร้างคีย์ / ใส่ Vercel / ทดสอบมือถือ "**หลัง merge**" แต่ WEB_PUSH_CONTRACT §3/§6 และลำดับที่ main มอบให้ทำก่อน PR (D7 ต้องมีคีย์บน preview ก่อน merge) · secretary ไม่แก้ OPERATIONS (เป็นของ ops)
+- ~~1. **test** (`5b444fb`), **qa** ([qa-web-push.md](../reports/qa-web-push.md) `d399c8f` + ตรวจซ้ำ `81dc874`), **security** ([security-web-push.md](../reports/security-web-push.md) `b1472a0` + ตรวจซ้ำ `9a5b404`)~~ — **ผ่านครบแล้ว** (รวมแก้ `S1`, `S3`, `S4` และ `qa` ข้อสังเกต 1 ใน `599870f`, `a8aad74` · และ `ops` แก้ลำดับใน `docs/OPERATIONS.md` แล้วใน `dc5aedd`)
+- ~~2. **boss** ตั้งคีย์ VAPID Preview + รัน migration `0008` กับ preview~~ — **ทำแล้ว** (2026-12-19)
+1. **main** เปิด PR `feat/web-push` เข้า `main` และรอ CI เขียว
+2. **boss** ตั้งคีย์ VAPID คู่ **Production** ใน Vercel + รัน migration `0008` กับฐาน **prod** → กด Merge → ออกรุ่น `v1.4.0` (`scripts/release.ts 1.4.0`)
+3. **boss** ทดสอบบนมือถือจริง (D7) บน **production** หลัง deploy (boss ตัดสินใจ 2026-12-19 ข้ามการทดสอบ preview เพื่อลดเวลา)
 
 ### 3. เฝ้าดู (watch)
 - **นโยบาย alert ใหม่ (Dependabot):** security updates อัตโนมัติ + auto-merge patch/minor · major main รวบไปทำตอนต้นรอบงานที่วางแผน ไม่เปิดรอบแยก และไม่ขอให้ boss ตรวจ PR ของ bot · alert ค้าง 0 (ดูสถานะปัจจุบัน) · ยังต้องยืนยัน Vercel deploy จาก commit ของ bot ในครั้งแรกที่เกิดจริง
