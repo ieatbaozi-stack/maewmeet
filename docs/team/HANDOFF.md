@@ -1,8 +1,15 @@
 # HANDOFF — สถานะล่าสุดสำหรับเครื่องมือใดก็ได้ที่เพิ่งเปิด repo
 
-> อัปเดต: 2026-12-19 (เวลาไทย) โดย secretary (Antigravity · Gemini 4 Neon) · ตรวจจาก `main` `79437e0`, `git log`, `docs/reports/{qa,security}-web-push.md`
-> **รอบที่กำลังทำ:** Web Push บน branch `feat/web-push` (กำลังเปิด PR · contract [WEB_PUSH_CONTRACT.md](../contracts/WEB_PUSH_CONTRACT.md) · ADR [0018](../adr/0018-web-push.md)) · รอบ Perf/UX ออกแล้วใน v1.3.0 (PR #71) · backlog [GitHub Issue #67](https://github.com/ieatbaozi-stack/maewmeet/issues/67) · repo เป็น **Public แล้ว** (2026-12-06) · **นโยบาย Dependabot: security updates + auto-merge patch/minor** (boss ตัดสิน 2026-12-06 · §4)
+> อัปเดต: 2026-12-21 (เวลาไทย) โดย Main / Lead (Antigravity · Gemini Neon · อัปเกรดโครงสร้างทีม v2) · ฐาน `main` ที่ `79437e0` (ข้อมูล production/PR ด้านล่างยึดตามบันทึก 2026-12-19)
+> **รอบที่กำลังทำ:** อัปเกรดทีม Sub-Agents เป็นมาตรฐาน **v2 (Dual-Harness Relay + Hot-Swap + Gemini Helium)** บน branch `chore/upgrade-agent-team-v2` (เอกสาร/agent config ล้วน · ไม่แตะโค้ดแอป) · งานฟีเจอร์ก่อนหน้า: Web Push (`v1.4.0`) · backlog Perf/UX อยู่ที่ [GitHub Issue #67](https://github.com/ieatbaozi-stack/maewmeet/issues/67) · repo เป็น **Public แล้ว** (2026-12-06) · **นโยบาย Dependabot: security updates + auto-merge patch/minor** (boss ตัดสิน 2026-12-06 · §4)
 > **กติกา:** อัปเดตไฟล์นี้พร้อม PR งานหลัก · เมื่อ boss รัน `scripts/release.ts <ver>` สคริปต์จะขยับเลขรุ่นในไฟล์นี้ให้อัตโนมัติ (ไม่ต้องเปิด PR เอกสารตามหลัง release หรือ PR จด `/api/health`)
+
+## 0. Active Relay & Hot-Swap State (สำหรับผู้รับไม้ต่อ)
+- **Active Harness:** Antigravity (`Gemini Neon`) — *(ห้ามรัน 2 Harness ซ้อนกัน · ดู 4-Step Takeover Protocol ใน `AGENTS.md` / `CLAUDE.md`)*
+- **Active Branch:** `chore/upgrade-agent-team-v2` (แตกจาก `main`)
+- **Active Track & Scope:** Track S/M (Docs & Agent Config Only — อัปเกรดทีม v2: ยุบ `auth` เข้า `platform`, เพิ่ม `tech-lead`, ปรับ `security` เป็น STRICT Read-Only, เพิ่ม Speed Tracks / SHA Verification / Two-Strike / Hot-Swap)
+- **Last Verified Commit SHA:** `1c43d5f` (`chore: upgrade sub-agent specs and Antigravity wrappers to team v2`)
+- **Next Action:** เปิด PR `chore/upgrade-agent-team-v2` เข้า `main` รอ boss ตรวจและ merge → หลัง merge เริ่มรอบถัดไปด้วยมาตรฐาน v2 ครบชุด
 
 ## 1. Production
 - เวอร์ชันล่าสุดที่ออกแล้ว: **v1.4.0** (tag → `79437e0` · CHANGELOG `[1.3.0] - 2026-12-07` · ตรวจ `git tag` 2026-12-08) (ปรับเลขรุ่นอัตโนมัติโดย `scripts/release.ts` · ดูประวัติและ tag จริงใน `CHANGELOG.md` และ `git tag`)
@@ -72,11 +79,13 @@
 - งานอื่นนอกจากนี้เกิดจากบั๊ก/security หรือที่ boss เห็นชอบแล้วเท่านั้น
 - **บทเรียนที่ยึดใช้:** PR จาก Antigravity ต้องตรวจว่าไม่ค้าง Draft ก่อนให้ boss merge · บน Windows รอ CI บน `main` เขียวแล้วค่อยออกรุ่น (ไม่ใช้ `--skip-gates` ถ้าไม่จำเป็น) · หลังรัน `scripts/release.ts` ต้อง `git push origin main` และ `git push origin vX.Y.Z` ครบทั้งสองคำสั่ง · ไม่เปิด PR เอกสารตามหลัง release และไม่เปิด PR จด `/api/health`
 
-## 6. วิธีเริ่มงานถัดไป
+## 6. วิธีเริ่มงานถัดไป (มาตรฐานทีม v2)
+- **ก่อนแตะโค้ดทุกครั้งเมื่อสลับ Harness หรือรับไม้ต่อ (4-Step Takeover Protocol):** (1) รัน `git status`, `git diff`, `git log -n 5 --stat` → (2) อ่าน Contract ที่เปิดอยู่และไฟล์นี้ (`HANDOFF.md`) → (3) รัน Targeted Test/Gate ตรวจสถานะจริง → (4) สรุปหน้างาน + แผนจัดการไฟล์ค้าง + ขั้นถัดไปให้ `boss` แล้วทำต่อจาก Task `[ ]` แรก
 - **Claude Code:** อ่าน `CLAUDE.md` → `docs/team/TEAM.md` → `docs/team/PROCESS.md` → contract ของรอบ → ไฟล์นี้
-- **Antigravity:** อ่าน `AGENTS.md` ก่อน (หรือ `.agent/rules/maewmeet.md`) แล้วต่อที่ `CLAUDE.md` · `docs/team/PROGRESS.md` · มี `.agents/` (thin wrappers ต่อบทบาท) และ `.agents/MODEL_ROUTING.md` (เพิ่มใน PR #56 `4dea5fb`)
-- ระดับงาน A / B / C ตาม `AGENTS.md` §3 — ระดับ B ต้องผ่าน Claude Code `security` ก่อน boss merge
-- ทุกงานมี contract (ระดับ A ใช้ contract ย่อใน PR) → branch → PR → **หยุด** · ห้าม push `main` · ห้าม merge · ห้าม tag/release
+- **Antigravity:** อ่าน `AGENTS.md` ก่อน (หรือ `.agent/rules/maewmeet.md`) แล้วต่อที่ `CLAUDE.md` · `.agents/MODEL_ROUTING.md` · `docs/team/PROGRESS.md` (มี thin wrappers ครบ 10 บทบาทใน `.agents/agents/`)
+- **Speed Tracks (S / M / L):** ระบุ `Track` ที่หัว Contract ทุกครั้ง · Track L (Schema/Auth/RBAC/API/ข้อมูลคน/ความลับ) ต้องผ่าน `tech-lead` + `qa` ∥ `security` (STRICT Read-Only รายงานส่วนตัวในแชท ไม่เขียนช่องโหว่ลง public repo · ฝั่ง Antigravity ต้องผ่าน Claude Code `security` ก่อน merge เว้นแต่ `boss` ยกเว้น)
+- **Crash-Safe Micro-Commits:** จบ 1 Task ย่อย = `git commit` + ติ๊ก `[x]` ใน Contract ทันที · จบเฟสอัปเดต Commit SHA ใน `## Execution Log & Checkpoint`
+- ทุกงานมี contract (Track S ใช้ Micro-Contract 5 บรรทัดได้) → branch → PR → **หยุด** · ห้าม push `main` · ห้าม merge · ห้าม tag/release
 - ประตูสุดท้ายเป็นของ boss: merge และรัน `npx tsx scripts/release.ts <เลข>` แล้ว push tag เอง
 
 ## 7. กติกาที่ไม่เปลี่ยน
